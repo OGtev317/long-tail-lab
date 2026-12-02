@@ -1,6 +1,8 @@
-# Long Tail Lab
+# Pool Brief · Long Tail Lab
 
-Independent, dependency-free Solana market evidence prototype for the December 2026 CoinGecko Long Tail hackathon. The first local slice compares the same mint across two pools and writes a portable HTML report and a JSON evidence file. Repository publication, track selection and live provider testing are pending.
+Pool Brief is a research tool for people writing about Solana markets. It answers a question a writer can check before publishing a headline: did the same token move by a similar amount in two pools? Enter a mint to generate a shareable HTML brief and a JSON record of the observations behind each figure.
+
+Built for the **Analytics, Data & Media** track of the December 2026 CoinGecko Long Tail hackathon. The offline example is runnable now. Live provider verification is pending.
 
 ## Run the offline example
 
@@ -22,6 +24,6 @@ Both pools must have all six consecutive completed hourly candles with positive 
 
 ## What was built during the window
 
-Started December 2, 2026 in a fresh repository. The reader, fixture, calculation checks, CLI and static renderer were written here. The first slice is suitable for developing the Analytics pool-brief idea and reusing pool discovery and source checks in a Trading fill-comparison entry. It does not yet reconcile swap fills or calculate execution quality.
+Started December 2, 2026 in a fresh repository. The reader, fixture, calculation checks, CLI and static renderer were written here. The entry uses CoinGecko’s Solana onchain data to produce a sourced comparison a writer can inspect before sharing.
 
-Before submission: confirm the registered track and repository, verify real responses for multiple mints, choose a real case with adequate coverage, record an independently checked result, provide a working demo, two to four screenshots or GIFs and a video of at most three minutes. [Event and track listings](https://superteam.fun/earn/hackathon/long-tail)
+Before submission: verify real responses for multiple mints, choose a real case with adequate coverage, record an independently checked result, provide a working demo, two to four screenshots or GIFs and a video of at most three minutes. [Event and track listings](https://superteam.fun/earn/hackathon/long-tail)
