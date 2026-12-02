@@ -1,0 +1,14 @@
+{
+  "name": "long-tail-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "demo": "node src/run.mjs demo",
+    "live": "node --env-file-if-exists=.env src/run.mjs live",
+    "test": "node --test"
+  }
+}
