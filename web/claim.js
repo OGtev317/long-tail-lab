@@ -39,8 +39,6 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   }
   report.append(node('h2',finding),node('p','This measures trading around publication. The figures alone cannot establish why traders acted or verify other claims in the article.'),
   );
-  const usual=usualSection(result,story.time);
-  if(usual) report.append(usual);
   const periods=node('div','');periods.className='window-pair';
   for(const [label,start,end] of [['3 hours before',window.beforeStart,window.beforeEnd],['3 hours after',window.afterStart,window.afterEnd]]){
     const period=node('div','');period.append(node('strong',label),node('small',windowLabel(start,end)));
@@ -48,6 +46,8 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   }
   report.append(periods);
   if(window.beforeEnd!==window.afterStart)report.append(node('small','The hour containing publication is excluded from both periods.'));
+  const usual=usualSection(result,story.time);
+  if(usual) report.append(usual);
   const chart=pulseChart({inputs,result,edition},location.origin+'/claim?id='+id+'&v='+edition);
   if(chart) report.append(chart);
   report.append(

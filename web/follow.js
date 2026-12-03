@@ -93,6 +93,12 @@ export function usualSentence(usual) {
   if (after.position === 'below') return 'Lower than on any of the '+days+' at the same hours.';
   return 'Within the usual range: higher than '+after.higherThan+' of the '+days+'.';
 }
+function afterSentence(usual) {
+  const {after, complete} = usual, days = complete+' previous days';
+  if (after.position === 'above') return 'In the 3 hours after publication, volume was higher than on any of the '+days+' at the same hours.';
+  if (after.position === 'below') return 'In the 3 hours after publication, volume was lower than on any of the '+days+' at the same hours.';
+  return 'In the 3 hours after publication, volume was within the usual range for those hours: higher than on '+after.higherThan+' of the '+days+'.';
+}
 function changeSentence(usual) {
   const {change, complete} = usual;
   if (change.position === 'above') return 'The rise from the hours before was larger than on any of those '+complete+' days.';
@@ -101,7 +107,7 @@ function changeSentence(usual) {
 }
 
 /** The usual-range bar: earlier days as a band, their median as a line, the story's hours as a dot. */
-export function usualBar(usual) {
+export function usualBar(usual, {note = true} = {}) {
   if (!usual) return null;
   const box = el('div', undefined, 'usual');
   if (usual.status !== 'measured') { box.append(el('p', usualSentence(usual), 'usual-note')); return box; }
@@ -116,7 +122,7 @@ export function usualBar(usual) {
     shape('circle', {cx:x(after.value), cy:15, r:6.5, fill:color, stroke:'#ffffff', 'stroke-width':2}));
   const legend = el('p', undefined, 'usual-legend');
   legend.append(el('span', 'Previous days '+money(after.min)+'–'+money(after.max)), el('span', 'median '+money(after.median)), el('span', 'after the story '+money(after.value)));
-  box.append(root, el('p', usualSentence(usual), 'usual-note'), legend);
+  box.append(root, ...(note ? [el('p', usualSentence(usual), 'usual-note')] : []), legend);
   return box;
 }
 
@@ -145,7 +151,7 @@ function followCard(story, now) {
     const result = el('p', undefined, 'follow-result');
     const change = claim.before > 0 ? (claim.after/claim.before-1)*100 : null;
     result.append(el('strong', money(claim.before)+' → '+money(claim.after)),
-      el('span', change === null ? 'two SOL/USDC pools' : (change >= 0 ? '+' : '')+change.toFixed(0)+'% · two SOL/USDC pools'));
+      el('span', change === null ? 'two SOL/USDC pools' : (change >= 0 ? '+' : '−')+Math.abs(change).toFixed(0)+'% · two SOL/USDC pools'));
     card.append(result);
     const usual = usualBar(claim.usual);
     if (usual) card.append(usual);
@@ -169,15 +175,15 @@ export function usualSection(result, articleTime) {
   const section = el('section', undefined, 'usual-section');
   section.append(el('h3', 'Was this unusual for the time of day?'));
   if (usual.status === 'measured') {
-    section.append(el('p', 'Volume in the 3 hours after publication: '+usualSentence(usual).replace(/^./, c => c.toLowerCase())+' '+changeSentence(usual)));
+    section.append(el('p', afterSentence(usual)+' '+changeSentence(usual)));
   }
-  section.append(usualBar(usual));
+  section.append(usualBar(usual, {note:usual.status !== 'measured'}));
   const table = el('table', undefined, 'usual-table');
   const w = windowsFor(articleTime);
-  table.append(el('caption', 'Combined USD volume in the two pools, at the same UTC hours each day: before '+
-    clock(w.beforeStart*1000)+'–'+clock(w.beforeEnd*1000)+', after '+clock(w.afterStart*1000)+'–'+clock(w.afterEnd*1000)+'.'));
+  table.append(el('caption', 'Combined USD volume in the two pools at the same UTC hours each day. Before: '+
+    clock(w.beforeStart*1000)+'–'+clock(w.beforeEnd*1000)+'. After: '+clock(w.afterStart*1000)+'–'+clock(w.afterEnd*1000)+'.'));
   const head = el('tr');
-  for (const name of ['Day','3h before','3h after','Change']) head.append(el('th', name));
+  for (const name of ['Day','Before','After','Change']) head.append(el('th', name));
   table.append(head);
   const row = (label, before, after, mark) => {
     const tr = el('tr', undefined, mark);
@@ -186,9 +192,11 @@ export function usualSection(result, articleTime) {
     else tr.append(el('td', money(before)), el('td', money(after)), el('td', (after-before >= 0 ? '+' : '')+money(after-before)));
     return tr;
   };
-  table.append(row('Story day · '+date(articleTime), result.before, result.after, 'story-day'));
+  table.append(row(date(articleTime)+' (story)', result.before, result.after, 'story-day'));
   for (const d of usual.days) table.append(row(date(articleTime-d.daysBefore*86400000), d.before, d.after));
-  section.append(table, el('small', 'A day with any missing or repeated hour is left out. At least five complete days are needed to compare.'));
+  const scroll = el('div', undefined, 'usual-scroll');
+  scroll.append(table);
+  section.append(scroll, el('small', 'A day with any missing or repeated hour is left out. At least five complete days are needed to compare.'));
   return section;
 }
 
