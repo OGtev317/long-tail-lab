@@ -1,10 +1,10 @@
-# Vision · follow-through for Solana news
+# Vision · Solana Market Desk
 
-Vision follows Solana stories from CoinGecko's news feed. It records which market and time windows it will check, returns after those hours have closed, and shows the result and its sources. The question is how SOL/USDC volume changed around publication and where it falls in the range for the same hours in the previous week. This is market context for the story.
+Vision gives Solana newsletter writers a market brief they can cite. Each brief shows how much USD trading volume changed in two sampled SOL/USDC pools around a headline, how the after-window compared with the same hours on prior days, and which pool contributed to the increase. The market desk also shows live ecosystem quotes, a price chart, and the news feed.
 
-Built for the **AI Agents** track of the December 2026 CoinGecko Long Tail hackathon. The repository started on December 2, 2026, and everything in it was built during the hackathon.
+Built for the **Analytics, Data & Media** track of the December 2026 CoinGecko Long Tail hackathon. The repository started on December 2, 2026, and everything in it was built during the hackathon.
 
-## How Vision follows a story
+## How Vision assembles a market brief
 
 1. **Discover.** Every five minutes, Vision reads CoinGecko's news for the assets it tracks. A story tagged SOL or USDC whose headline names the asset becomes a follow-up.
 2. **Commit.** Before requesting pool data, Vision saves the market, formula, UTC windows, scheduling time and first check due time to disk. The plan covers three complete UTC hours before publication and three after it. If publication falls within an hour, that hour is skipped. The ticket distinguishes plans made before the window closed from those scheduled after it closed.
@@ -20,7 +20,8 @@ node src/replay-claim.mjs examples/2026-12-02-solana-app-revenue.json
 
 This reproduces a real result offline from CoinGecko's saved responses. The story is "Solana tops blockchain app revenue…" (2026-12-02):
 - SOL/USDC volume rose from $6.49M in the three hours before to $12.77M in the three hours after;
-- the same hours on the previous seven days ranged from $3.88M to $28.08M, so the rise was within the usual range.
+- the same hours on the previous seven days ranged from $3.88M to $28.08M, so the after-window volume was within the usual range;
+- the sampled Orca pool contributed 98.9% of the combined increase.
 
 See [examples/](examples/README.md). The three-minute walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
@@ -34,7 +35,7 @@ With Node 22.9+ and your CoinGecko Pro/Analyst key in the local `.env` (see `.en
 
 **Vision chat** routes supported questions to read-only CoinGecko tools using a deterministic parser. Try `What is the price of SOL?`, `24h volume of SOL`, `SOL 24h change` or `Trending Solana pools`. For another coin, enter its CoinGecko ID. Prices and 24-hour changes and volumes use CoinGecko's aggregate across markets. Follow a coin lookup with “What about its volume?” or “And its change?”. Messages stay in the open page until reload. Unknown IDs and unsupported questions get an explicit response. [CoinGecko price API](https://docs.coingecko.com/reference/simple-price)
 
-**Market data**, below the chat, opens with coins ranked by market cap. Switch between the largest 24-hour moves among the top 100 assets in CoinGecko’s Solana ecosystem category and trending Solana pools. Coin rows show USD price, daily change, volume and market cap. Select a coin to ask Vision about it. All six summary cards load together and refresh every five minutes while the page is visible. The overview compares the last 24 hours. Select a market for its full list and chart. **Live news** beside the SOL chart shows a newest-first feed with market filters. Select a headline to open the publisher link, image when available, and any matching tracked observations. Open [the local news feed](http://127.0.0.1:4367/?view=news) directly.
+**Market data**, below the latest brief, opens with coins ranked by market cap. Switch between the largest 24-hour moves among the top 100 assets in CoinGecko’s Solana ecosystem category and trending Solana pools. Coin rows show USD price, daily change, volume and market cap. Select a coin to ask Vision about it. Market snapshots refresh every five minutes while the page is visible. **Live news** beside the SOL chart shows a newest-first feed with market filters. Select a headline to open the publisher link, image when available, and any matching tracked observations.
 
 While the page is visible, one shared server poll checks CoinGecko’s latest 20 English news items about once a minute and pushes its snapshot to connected readers using server-sent events. The server retains up to 80 recent publisher URLs in memory and merges them with the desk’s tracked articles for display. Market filters use CoinGecko asset tags matched to the displayed market lists and the existing tracked articles. Updates appear at the top automatically. While reading further down or with a story open, select **Show new stories** to bring arrivals into view. The timestamp reports the last successful check. The stream disconnects when the page is hidden and reconnects when it is visible again. Publisher indexing times can vary. [CoinGecko news API](https://docs.coingecko.com/reference/news) If one source fails, the others can still update. [CoinGecko markets API](https://docs.coingecko.com/reference/coins-markets)
 
@@ -80,9 +81,9 @@ While the local server runs, Vision checks news every five minutes for the first
 
 Every minute the server batches the watched asset IDs into a CoinGecko USD quote request, including rolling 24-hour trading volume, market capitalization and provider observation times. The headline selects an aggregate metric where supported, including distance from the dollar peg for recognized USD stablecoins. Other stories show the tagged asset’s price as market context. These figures do not confirm a vote, launch, transaction or cause of a move. For price and peg stories, Vision also looks up the last sampled USD price at or before that article’s publication. It compares subsequent asset prices with that fixed, dated observation. Expand an observation to compare against the first fresh sample collected after publication. Missing, stale or out-of-order quotes leave the dated prior sample visible. Monitoring continues with the browser closed while the server is running. Atomic local snapshots in ignored `out/story-watch-v1.json` preserve the baseline across restarts. [CoinGecko news](https://docs.coingecko.com/reference/news) · [CoinGecko quotes](https://docs.coingecko.com/reference/simple-price)
 
-## Check a story’s volume claim
+## Read and share a market brief
 
-The home page publishes Vision’s own latest finding about USD trading volume across two sampled SOL/USDC pools. Choose **Check this claim** to open the dated edition. In News, on a tracked external SOL or USDC story, **Explore trading around this story** opens a follow-up about the same period. A lending-rate headline, for example, calls for different evidence to verify the publisher’s claim.
+The home page leads with the latest complete finding. **Open chart and sources** opens its dated edition. **Copy finding** copies the scope, observations, UTC windows and CoinGecko attribution as plain text. In News, **Explore trading around this story** opens the associated market comparison where available. The comparison measures trading around publication. Establishing cause requires separate evidence.
 
 Vision selects up to two pools that contain **both exact mints**, ranked by reported USD reserves on page one of CoinGecko’s wrapped SOL pool listing. The pool page and both token addresses in each chart are checked. Discovery and chart responses can list the pair in different orders. As soon as two pools are selected, later checks pin that selection. Each pool needs three complete hourly USD volumes before publication and three after, skipping the hour straddling publication. A returned zero is valid. Missing or duplicate hours, a different pair or a missing second pool withhold the combined conclusion. Share of gains counts only positive changes in its denominator. The finding covers the sampled pools and windows. [CoinGecko pool candles](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
 
@@ -98,7 +99,7 @@ Exit code 0 means the saved inputs reproduce the saved result. An independently 
 
 ### Read the Market pulse chart
 
-Open **Check this claim** on a published volume finding. Its Market pulse uses the frozen edition’s hourly candles. Points show the USD close at the end of each interval for one identified pool; shading spans that hour’s reported low and high. Price marks require an unambiguous SOL orientation, a valid price range and positive volume. Stacked segments show reported USD turnover by pool. A triangle marks the article’s publication time. Rings identify the highest combined volume among the included hours, including ties. The publication hour is omitted when it straddles the window boundary.
+Select **Open chart and sources** on a published volume finding. Its Market pulse uses the frozen edition’s hourly candles. Points show the USD close at the end of each interval for one identified pool; shading spans that hour’s reported low and high. Price marks require an unambiguous SOL orientation, a valid price range and positive volume. Stacked segments show reported USD turnover by pool. A triangle marks the article’s publication time. Rings identify the highest combined volume among the included hours, including ties. The publication hour is omitted when it straddles the window boundary.
 
 Hover, focus or select a mark to inspect its dated source. Each evidence row links to that part of the numbered local edition. Exported HTML preserves the chart and the source rows for offline reading. Rechecks issue a new edition if plotted prices or measured volumes change. These candles support observations about trading; executable order-book depth, trader identity, motive and cryptographic attestation require separate evidence. [CoinGecko pool OHLCV specification](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
 

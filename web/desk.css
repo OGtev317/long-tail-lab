@@ -174,7 +174,7 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .market-home .market-hero{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(18rem,.9fr);gap:1rem;margin-bottom:1.1rem}
 .market-home .sol-overview,.market-home .market-side{border-radius:.75rem;padding:1.4rem;min-width:0}
 .overview-heading{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap}
-.overview-heading h1{font-size:clamp(2.5rem,5vw,4rem);font-weight:700;margin:.25rem 0}
+.overview-heading #sol-price{font-size:clamp(2.5rem,5vw,4rem);font-weight:700;margin:.25rem 0}
 .overview-heading small{font-size:.7rem;letter-spacing:.13em;font-weight:700}
 .overview-heading p{font-variant-numeric:tabular-nums;font-size:.9rem}
 .sol-period{display:flex;gap:.3rem}
@@ -228,7 +228,7 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .follow-question{color:#526784;border-left:3px solid #ff541f;padding-left:.7rem;margin:0}
 .follow-card a{margin-top:auto;padding:.65rem;text-align:center;text-decoration:none;border-radius:.7rem;background:#ff541f;color:white;font-weight:700}
 .follow-card a:hover{background:#cc3910}
-.market-home .quote-feed{background:#122139;color:white;border:0;margin-top:2rem}
+.market-home .quote-feed{background:#122139;color:white;border:0;margin-top:1rem}
 .market-home .quote-feed button{background:#1e3048;color:white;border-color:#475b72}
 .market-home #top-coins{color:white}
 .market-home #markets{margin-top:2rem}
@@ -239,6 +239,15 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .market-home button:hover{border-color:#ff541f}
 .market-home .story-price{background:#f0f4f9}
 .market-home #volume-finding{background:#fff4ec;border-color:#ff541f}
+.market-home #volume-finding h2{font:700 .85rem/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#96330f;margin:0 0 .55rem}
+.market-home #volume-finding h3{font:700 clamp(1.5rem,3vw,2.2rem)/1.15 Georgia,serif;max-width:38ch;margin:.3rem 0 .6rem}
+.market-home #volume-finding .window-pair strong{font-size:.92rem}
+.brief-actions{display:flex;gap:.55rem 1rem;align-items:center;flex-wrap:wrap;margin-top:.8rem}
+.brief-actions a{font-weight:750}
+.brief-actions span{font-size:.85rem}
+#finding-body textarea{display:block;width:100%;margin-top:.8rem}
+#follow-ups{margin:2rem 0}
+#follow-ups .promise-strip{margin:.5rem 0 1rem}
 .market-home .gain{color:#13734c}.market-home .loss{color:#a22e28}
 .market-home .chat{background:#112139;color:#fff;border:0}
 .market-home .chat .composer button{background:#ff541f;color:white}

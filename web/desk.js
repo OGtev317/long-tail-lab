@@ -1,6 +1,7 @@
 import {coverageList,windowLabel} from './coverage.js';
 import {timeline} from './charts.js';
 import {renderFollow,promiseStrip} from './follow.js';
+import {marketBrief,citation} from './market-brief.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
   const node=document.createElement(tag);
@@ -296,6 +297,47 @@ function disconnectWire(){stream?.close();stream=null;}
 byId('top-coins').onclick=()=>selectMarket('coins');
 document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnectWire();else connectWire();});
 connectWire();
+let shownFinding;
+function renderFinding(finding){
+  const target=byId('finding-body'),key=finding ? finding.id+':'+finding.version : null;
+  if(shownFinding===key)return;
+  shownFinding=key;
+  const brief=finding && marketBrief(finding);
+  if(!brief){
+    target.replaceChildren(el('p','No complete pool comparison is available yet. Check the market data and news below.'));
+    return;
+  }
+  const link=el('a','Open chart and sources');
+  link.href='/claim?id='+encodeURIComponent(finding.id)+'&v='+finding.version;
+  const windows=el('div');windows.className='window-pair';
+  for(const [label,start,end] of [
+    ['3 hours before',finding.window.beforeStart,finding.window.beforeEnd],
+    ['3 hours after',finding.window.afterStart,finding.window.afterEnd]]){
+    const period=el('div');period.append(el('strong',label),el('small',windowLabel(start,end)));windows.append(period);
+  }
+  const actions=el('div');actions.className='brief-actions';
+  const copy=el('button','Copy finding'),feedback=el('span');
+  copy.type='button';feedback.setAttribute('role','status');
+  copy.onclick=async()=>{
+    const text=citation(finding);
+    try{
+      await navigator.clipboard.writeText(text);
+      feedback.textContent='Copied with dates and attribution.';
+    }catch{
+      let field=target.querySelector('textarea');
+      if(!field){
+        field=el('textarea');field.readOnly=true;field.rows=7;field.setAttribute('aria-label','Market finding text');target.append(field);
+      }
+      field.value=text;field.focus();field.select();
+      feedback.textContent='Copy the selected text.';
+    }
+  };
+  actions.append(link,copy,feedback);
+  target.replaceChildren(el('h3',brief.movement),
+    el('p','Around “'+finding.story.title+'” · '+finding.story.publisher+' · '+storyTime(finding.articleTime)),
+    ...brief.notes.map(note=>el('p',note)),windows,actions);
+}
+
 let storyRequest=false;
 async function readStories(){
   if(storyRequest)return;
@@ -303,24 +345,7 @@ async function readStories(){
   try{
     const watch=await request('/api/story-watch');
     if(!watch.checked)return;
-    const feature=byId('volume-finding');
-    feature.hidden=!watch.finding;
-    if(watch.finding){
-      const f=watch.finding;
-      const direction={rose:'rose',fell:'fell',flat:'was unchanged'}[f.status];
-      const link=el('a','Check this claim');
-      link.href='/claim?id='+f.id+'&v='+f.version;
-      const labels=el('div');labels.className='window-pair';
-      for(const [label,value,start,end] of [
-        ['3 hours before',f.before,f.window?.beforeStart,f.window?.beforeEnd],
-        ['3 hours after',f.after,f.window?.afterStart,f.window?.afterEnd]]){
-        const period=el('div');period.append(el('small',label),el('strong',money(value,true)));
-        if(start && end)period.append(el('small',windowLabel(start,end)));
-        labels.append(period);
-      }
-      feature.replaceChildren(el('h3','Trading volume '+direction+' across two SOL/USDC pools'),
-        el('p',f.articleTime?'Article published '+storyTime(f.articleTime):'Compared around publication.'),labels,link);
-    }
+    renderFinding(watch.finding);
     const followed=byId('follow-cards'),items=watch.followed;
     // Tickets with the promised check's timeline, its stamp and, once checked, the usual range (follow.js).
     renderFollow(followed,items.slice(0,3));
@@ -330,6 +355,7 @@ async function readStories(){
     renderNews();
   }catch{
     newsFailed=true;
+    if(shownFinding===undefined)byId('finding-body').textContent='The latest comparison is unavailable.';
     renderNews();
   }finally{storyRequest=false;}
 }

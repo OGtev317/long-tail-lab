@@ -108,7 +108,11 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
         const s=summary(id);
         if(complete(s.status) && (!latest || latest.published<s.published)) latest=s;
       }
-      return latest;
+      if (!latest) return null;
+      const entry=entries.get(latest.id), {title,publisher}=entry.story;
+      const {inputs,result}=entry.versions[latest.version-1];
+      const pools=result.pools.map(({name,venue,change,shareOfGains})=>({name,venue,change,shareOfGains}));
+      return {...latest,story:{title,publisher},pools,market:inputs.formula==='solana-pool-volume-v1'?null:'SOL/USDC'};
     },
     tick(stories){
       if(!running) running=cycle(stories).finally(()=>{running=null;});

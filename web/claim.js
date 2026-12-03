@@ -1,6 +1,7 @@
 import {windowLabel} from './coverage.js';
 import {pulseChart} from './pulse.js';
 import {timeline as promiseTimeline,usualSection,logSection,planNote} from './follow.js';
+import {marketBrief} from './market-brief.js';
 const report = document.getElementById('claim-report');
 const status = document.getElementById('claim-status');
 const usd = n => n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
@@ -16,32 +17,21 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   for(const a of report.querySelectorAll('a[download]')) URL.revokeObjectURL(a.href);
   report.replaceChildren();
   const {story} = inputs, {asset,window,pools} = result;
-  document.querySelector('h1').textContent = 'How did trading change in two SOL/USDC pools?';
+  const market=inputs.formula==='solana-pool-volume-v1'?null:'SOL/USDC';
+  document.querySelector('h1').textContent = 'How did trading change in two '+(market ?? 'Solana')+' pools?';
   const source = node('a',story.title);
   source.href = story.url; source.rel = 'noreferrer';
   report.append(node('small','Related story · '+story.publisher+' · '+utc(story.time)),source);
-  report.append(promiseTimeline({articleTime:story.time,status:result.status,next,plan:inputs.plan},Date.now()));
-  const timing = planNote(inputs.plan);
-  if (timing) report.append(timing);
   const complete = ['rose','fell','flat'].includes(result.status);
   status.textContent = complete?'Reproducible from CoinGecko data':'Volume comparison unavailable';
   let finding;
   if (result.status === 'pending') finding = next===null ? 'This follow-up closed without a completed check.' :
     'The after-publication window closes at '+utc(window.afterEnd*1000)+'. Vision checks automatically while the follow-up is active.';
   else if (!complete) finding = 'Insufficient coverage. Both selected pools need all six hourly observations.';
-  else {
-    finding = 'Across the two sampled pools, trading volume '+({rose:'rose',fell:'fell',flat:'was unchanged'}[result.status])+
-      ' from '+usd(result.before)+' to '+usd(result.after)+'.';
-    if (result.status === 'rose') {
-      const [leader,other] = [...pools].sort((a,b)=>b.change-a.change);
-      if(other.change<=0) finding += ' Only '+leader.name+' ('+leader.venue+') recorded an increase.';
-      else if(leader.change>other.change) finding += ' Both pools rose. '+leader.name+' ('+leader.venue+') accounted for '+
-        (100*leader.shareOfGains).toFixed(1)+'% of the gains.';
-      else finding += ' Both pools increased by the same amount.';
-    }
-  }
-  report.append(node('h2',finding),node('p','This measures trading around publication. The figures alone cannot establish why traders acted or verify other claims in the article.'),
-  );
+  const brief=complete ? marketBrief({...result,market}) : null;
+  report.append(node('h2',brief?.movement ?? finding ?? 'Volume comparison unavailable.'),
+    ...(brief?.notes ?? []).map(note=>node('p',note)),
+    node('p','This comparison measures trading around publication. Establishing why traders acted requires separate evidence.'));
   const periods=node('div','');periods.className='window-pair';
   for(const [label,start,end] of [['3 hours before',window.beforeStart,window.beforeEnd],['3 hours after',window.afterStart,window.afterEnd]]){
     const period=node('div','');period.append(node('strong',label),node('small',windowLabel(start,end)));
@@ -55,7 +45,8 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   if(chart) report.append(chart);
   report.append(
     node('h3','Pools and calculation'),node('p',asset.name+' · story asset mint'),node('code',asset.mint),
-    node('p','Selection uses the two highest-reserve pools containing the exact wrapped SOL and USDC mints on the first wrapped SOL pool page. Later checks reuse the original pair of pools. Historical pool rankings may differ. Each change equals after minus before. Share of gains divides a pool’s positive change by the sum of positive changes.'));
+    node('p',(market ? 'Selection uses the two highest-reserve pools containing the exact wrapped SOL and USDC mints on the first wrapped SOL pool page. Later checks reuse the original pair of pools. ' :
+      'This older edition selects two pools containing the story asset mint. ')+'Historical pool rankings may differ. Each change equals after minus before. Share of gains divides a pool’s positive change by the sum of positive changes.'));
   const maxVolume=Math.max(0,...pools.flatMap(p=>p.reason?[]:[p.before,p.after]));
   for (const p of pools) {
     const section = document.createElement('section');
@@ -92,6 +83,10 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   if(retrying) report.append(node('p','Latest data request failed. Showing the saved evidence.'));
   if(methodUpdate) report.append(node('p','Edition '+edition+' adds the comparison with the previous seven days. Edition '+(edition-1)+' keeps its original method.'));
   if(next && !complete && result.status!=='pending') report.append(node('small','Next scheduled check '+utc(next)));
+  const timing = planNote(inputs.plan);
+  if (timing) {
+    report.append(timing,promiseTimeline({articleTime:story.time,status:result.status,next,plan:inputs.plan},Date.now()));
+  }
   const promises=logSection(log);
   if(promises) report.append(promises);
   const copy = document.createElement('html');

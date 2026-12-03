@@ -2,19 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vision · Pool Brief</title><link rel="stylesheet" href="/desk.css"><link rel="stylesheet" href="/follow.css"><script type="module" src="/desk.js"></script>
+<title>Vision · Solana Market Desk</title><link rel="stylesheet" href="/desk.css"><link rel="stylesheet" href="/follow.css"><script type="module" src="/desk.js"></script>
 </head>
 <body class="market-home"><main>
-<header><a class="wordmark" href="/"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="5" fill="#112139"/><path d="M16 4.5A11.5 11.5 0 1 0 24.13 7.87" fill="none" stroke="#e0480f" stroke-width="3" stroke-linecap="round"/><path d="M22.8 11.08 22.36 6.1 27.34 6.54" fill="none" stroke="#e0480f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vision</span></a><nav class="primary-nav" aria-label="Primary navigation"><a href="#stories">Stories</a><a href="#follow-ups">Follow-ups</a><a href="#markets">Markets</a></nav></header>
-<section class="follow-intro"><small>FOLLOW-THROUGH FOR SOLANA NEWS</small><h1>Headlines fade. <em>Vision comes back</em> with the data.</h1><p>Follow live Solana stories and inspect the market updates Vision collects over time.</p><p id="promise-strip" class="promise-strip" role="status" hidden></p></section>
-<section id="follow-ups" aria-labelledby="follow-title"><div class="follow-title"><h2 id="follow-title">Stories Vision is following</h2><small>Automatic checks</small></div><div id="follow-cards"><p>Loading followed stories…</p></div></section>
+<header><a class="wordmark" href="/"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="5" fill="#112139"/><path d="M16 4.5A11.5 11.5 0 1 0 24.13 7.87" fill="none" stroke="#e0480f" stroke-width="3" stroke-linecap="round"/><path d="M22.8 11.08 22.36 6.1 27.34 6.54" fill="none" stroke="#e0480f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vision</span></a><nav class="primary-nav" aria-label="Primary navigation"><a href="#volume-finding">Latest brief</a><a href="#news-view">News</a><a href="#markets">Markets</a></nav></header>
 <div class="quote-feed" aria-label="Latest coin prices"><div class="quote-title"><button id="top-coins">Solana ecosystem</button><small id="quote-time">Loading prices…</small><button id="ticker-pause" type="button" aria-pressed="false">Pause ticker</button></div><div id="quotes"></div></div>
-<span id="stories"></span>
+<section class="follow-intro"><h1>Solana market stories</h1><p>See what traded around the news and how it compares with the same hours on previous days.</p></section>
+<section id="volume-finding" aria-labelledby="finding-title"><h2 id="finding-title">Latest market brief</h2><div id="finding-body" aria-live="polite"><p>Looking for a completed comparison…</p></div></section>
 <section id="markets" aria-labelledby="market-title"><div class="section-title"><h2 id="market-title">Solana markets</h2><button id="refresh">Refresh</button></div>
 
 <div id="data-view">
 <div class="market-hero">
-<article class="sol-overview"><div class="overview-heading"><div><small>SOL / USD · GLOBAL PRICE</small><h1 id="sol-price">—</h1><p id="sol-change">Loading price…</p></div><div class="sol-period" role="group" aria-label="SOL price timeframe"><button data-sol-days="1">24 hours</button><button data-sol-days="7" aria-pressed="true">7 days</button></div></div><div id="sol-chart" aria-live="polite">Loading price history…</div></article>
+<article class="sol-overview"><div class="overview-heading"><div><small>SOL / USD · GLOBAL PRICE</small><p id="sol-price">—</p><p id="sol-change">Loading price…</p></div><div class="sol-period" role="group" aria-label="SOL price timeframe"><button data-sol-days="1">24 hours</button><button data-sol-days="7" aria-pressed="true">7 days</button></div></div><div id="sol-chart" aria-live="polite">Loading price history…</div></article>
 <section id="news-view" aria-labelledby="news-heading">
 <div class="wire-top"><h3 id="news-heading">Live Solana news</h3><label>Market <select id="news-category"><option value="all">All markets</option></select></label></div>
 <p id="wire-status" role="status">Connecting to CoinGecko…</p>
@@ -24,13 +23,12 @@
 </section>
 </div>
 <aside class="market-side"><h3>Solana ecosystem</h3><p>Global market data for assets in CoinGecko’s Solana ecosystem category.</p><div id="market-cards" aria-label="Market snapshots"></div></aside>
-<article id="volume-finding" hidden></article>
-
 <h3 class="market-overview-title">Solana ecosystem assets</h3>
 <div id="market-detail"><h3 id="detail-title">Solana ecosystem</h3><p id="status" role="status"></p><div id="feed"></div></div></div>
 </section>
+<section id="follow-ups" aria-labelledby="follow-title"><div class="follow-title"><h2 id="follow-title">Scheduled story checks</h2></div><p id="promise-strip" class="promise-strip" role="status" hidden></p><div id="follow-cards"><p>Loading followed stories…</p></div></section>
 <section class="chat" aria-labelledby="chat-title">
-<div class="identity"><span class="lens" aria-hidden="true"></span><h1 id="chat-title">Vision</h1></div>
+<div class="identity"><span class="lens" aria-hidden="true"></span><h2 id="chat-title">Ask Vision</h2></div>
 <p class="intro">What would you like to know about crypto today?</p>
 <div id="thread" role="log" aria-label="Conversation with Vision" aria-live="polite" tabindex="0"></div>
 <form><label class="sr" for="question">Message Vision</label><div class="composer"><input id="question" required maxlength="220" autocomplete="off" placeholder="Ask about a coin, market, or Solana pool…"><button id="send">Send</button></div></form>

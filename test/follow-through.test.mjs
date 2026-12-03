@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {checkClaim,claimId,replay} from '../src/claim-check.mjs';
 import {createClaimDesk} from '../src/claim-desk.mjs';
 import {sampleRead,sampleMint} from '../src/sample.mjs';
+import {citation,marketBrief} from '../web/market-brief.js';
 
 const sol = 'So11111111111111111111111111111111111111112';
 const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -206,4 +207,20 @@ test('a story discovered after its window closes is marked retrospective and que
   assert.deepEqual(desk.followed().map(({claim})=>[claim.id,claim.plan.scheduledBeforeClose,claim.plan.firstDue]),
     [[claimId(recent),false,now]]);
   assert.equal(reads, 3, 'only the retrospective story used the provider');
+});
+
+test('the shareable market brief uses the measured scope, usual range, concentration and source', async () => {
+  const {inputs,result}=JSON.parse(await readFile(new URL('../examples/2026-12-02-solana-app-revenue.json',import.meta.url),'utf8'));
+  const brief=marketBrief(result);
+  assert.match(brief.movement,/\$6\.49M to \$12\.77M across two sampled SOL\/USDC pools/);
+  assert.match(brief.notes[0],/within the same-hours range from 7 prior days \(\$3\.88M–\$28\.08M\)/);
+  assert.match(brief.notes[1],/98\.9% of the volume gains in the two pools/);
+  const text=citation({...result,story:inputs.story,version:2});
+  assert.match(text,/edition 2/);
+  assert.match(text,/Before: 2 Dec 2026.*UTC/);
+  assert.match(text,/After: 2 Dec 2026.*UTC/);
+  assert.match(text,/Data provided by CoinGecko · https:\/\/www\.coingecko\.com\/en\/api/);
+  assert.equal(citation({...result,status:'insufficient'}),'');
+  assert.match(marketBrief({...result,market:null}).movement,/two sampled Solana pools/);
+  assert.match(marketBrief({...result,usual:{status:'insufficient',complete:4}}).notes[0],/4 of 7 available/);
 });
