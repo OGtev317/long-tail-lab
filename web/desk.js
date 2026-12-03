@@ -201,22 +201,40 @@ function renderStories(card,host,watch){
       details.append(el('p','First tracked: '+metricValue(story.metric,first.value)+' at '+storyTime(first.time)+'. '+change));
     }
     details.append(el('p','CoinGecko market data for '+story.coin+'. Last check: '+storyTime(watch.checked)+'.'));
-    group.append(details);host.append(group);
+    group.append(details);
+    if(story.claim){
+      const track=story.claim;
+      const question=el('p',track.status==='pending'?'Volume follow-up due '+storyTime(track.next):
+        'Related market activity · SOL/USDC pool volume');
+      const check=el('a','Explore trading around this story');check.href='/claim?id='+track.id;
+      check.target='_blank';check.rel='noopener';check.className='check-link';
+      group.append(question,check);
+    }
+    host.append(group);
   }
 }
-let watchChecked=0, storyRequest=false;
+let storyRequest=false;
 async function readStories(){
   if(storyRequest)return;
   storyRequest=true;
   try{
     const watch=await request('/api/story-watch');
-    if(!watch.checked || watch.checked===watchChecked)return;
-    watchChecked=watch.checked;
+    if(!watch.checked)return;
+    const feature=byId('volume-finding');
+    feature.hidden=!watch.finding;
+    if(watch.finding){
+      const f=watch.finding;
+      const direction={rose:'rose',fell:'fell',flat:'was unchanged'}[f.status];
+      const link=el('a','Check this claim');
+      link.href='/claim?id='+f.id+'&v='+f.version;
+      feature.replaceChildren(el('small','Vision · '+storyTime(f.published)),
+        el('h3','Volume '+direction+' across two sampled SOL/USDC pools'),
+        el('p',money(f.before)+' before publication · '+money(f.after)+' after'),link);
+    }
     for(const [key,card] of Object.entries(watch.cards)){
       if(cards.has(key))renderStories(card,cards.get(key).stories,watch);
     }
   }catch{
-    watchChecked=0;
     for(const {stories} of cards.values()){
       if(!stories.querySelector('h4'))stories.textContent='Story updates unavailable.';
       else if(!stories.querySelector('.watch-error')){

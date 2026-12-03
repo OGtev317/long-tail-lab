@@ -1,5 +1,7 @@
 import {createServer} from 'node:http';
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
+import {createClaimDesk} from './claim-desk.mjs';
+import {claimId} from './claim-check.mjs';
 import {createWatcher} from './story-watch.mjs';
 import {provider} from './market.mjs';
 import {marketNews} from './coverage.mjs';
@@ -10,8 +12,9 @@ import {marketView} from './markets-feed.mjs';
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
-const assets = new Map([['/',['index.html','text/html']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
+const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
 const feeds = new Map();
+
 function today(view) {
   const feed=feeds.get(view);
   if (feed && Date.now() < feed.expires) return feed.promise;
@@ -25,6 +28,7 @@ function today(view) {
 }
 
 const stateDir=new URL('../out/',import.meta.url);
+const claims=await createClaimDesk({directory:new URL('claim-history-v2/',stateDir).pathname,read});
 const stateFile=new URL('story-watch-v1.json',stateDir);
 let initial;
 try{initial=JSON.parse(await readFile(stateFile,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -36,7 +40,7 @@ const watcher=createWatcher({feed:today,read,initial,save:async snapshot=>{
   await writeFile(temp,JSON.stringify(snapshot));
   await rename(temp,stateFile);
 }});
-function tick(){watcher.tick().catch(()=>console.error('Story tracker could not complete its local update.'));}
+function tick(){watcher.tick().then(snapshot=>claims.tick(Object.values(snapshot.cards).flatMap(card=>card.stories))).catch(()=>console.error('Story tracker could not complete its local update.'));}
 const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what’s moving",'movers'],["what's moving",'movers'],['what is moving','movers'],['stablecoins','stablecoins'],['defi','defi'],['tokenized assets','assets'],['solana pools','pools'],['trending solana pools','pools']]);
 
 createServer(async (req,res) => {
@@ -56,7 +60,19 @@ createServer(async (req,res) => {
     if (url.pathname === '/api/today') return send(200,'application/json',JSON.stringify(await today(url.searchParams.get('view') ?? 'pools')));
     if (url.pathname === '/api/story-watch') {
       const snapshot=watcher.snapshot();
-      return send(200,'application/json',JSON.stringify(snapshot.checked?snapshot:await watcher.tick()));
+      const current=snapshot.checked?snapshot:await watcher.tick();
+      const cards=Object.fromEntries(Object.entries(current.cards).map(([key,card])=>[key,{
+        ...card,stories:card.stories.map(story=>({...story,claim:claims.summary(claimId(story))}))
+      }]));
+      return send(200,'application/json',JSON.stringify({...current,cards,finding:claims.latestFinding()}));
+    }
+    if (url.pathname === '/api/claim') {
+      const id=url.searchParams.get('id');
+      const version=url.searchParams.get('v');
+      const record=claims.lookup(id,version);
+      if(record) return send(200,'application/json',JSON.stringify(record));
+      if(version===null && claims.summary(id)?.status==='queued') return send(202,'application/json',JSON.stringify({queued:true}));
+      return send(404,'application/json',JSON.stringify({error:'No saved edition at this address.'}));
     }
     if (url.pathname === '/api/coverage') return send(200,'application/json',JSON.stringify(await marketNews(url.searchParams.get('coin'),read)));
     if (url.pathname === '/api/history') {
