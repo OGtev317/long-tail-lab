@@ -144,3 +144,5 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .swap-pages{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
 .swap-list li{border-top:1px solid var(--line);padding:.65rem .25rem}
 .swap-list li a,.swap-list li button{display:inline-block;margin:.35rem .65rem .25rem 0}
+.story-price{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:.7rem;background:#f8fbf8}
+.story-price>p{margin:.35rem 0;color:var(--muted);font-size:.88rem}

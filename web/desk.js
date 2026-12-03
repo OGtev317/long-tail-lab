@@ -1,5 +1,5 @@
 import {coverageList,windowLabel} from './coverage.js';
-import {priceExplorer,timeline} from './charts.js';
+import {timeline} from './charts.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
   const node=document.createElement(tag);
@@ -43,9 +43,6 @@ function display(data,target,chat=false) {
   target.replaceChildren();
   if (chat) target.append(el('strong',data.title));
   if (data.detail) target.append(el('p',data.detail));
-  if (!chat && data.rows?.length) {
-    target.append(priceExplorer(data.rows,{request,explain:explainPoint,state:chartState}));
-  }
   if(data.hours?.length) {
     target.append(timeline(data.hours.map(([seconds,volume])=>[seconds*1000,volume]),{bars:true}));
   }
@@ -86,13 +83,6 @@ function message(name,text) {
   thread.scrollTop=thread.scrollHeight;return body;
 }
 let sending=false, previousCoin=null;
-function explainPoint(question,result) {
-  if(sending)return;
-  message('You',question);
-  const reply=message('Vision','');
-  display(result,reply,true);previousCoin=result.coin;
-  thread.scrollTop=thread.scrollHeight;thread.scrollIntoView({block:'nearest'});
-}
 async function ask(raw) {
   const question=raw.trim();
   if (!question || sending) return;
@@ -113,7 +103,6 @@ for(const b of document.querySelectorAll('.examples button')) b.onclick=()=>ask(
 const groups=new Map([['coins','Top coins'],['movers','Biggest moves'],['stablecoins','Stablecoins'],
   ['defi','DeFi'],['assets','Tokenized assets'],['pools','Solana pools']]);
 const cards=new Map(), snapshots=new Map(), errors=new Map();
-const chartState={coin:null,days:'1'};
 let view='coins', busy=false;
 const utc=iso=>new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
 
@@ -261,7 +250,19 @@ function renderNews(force=false){
         }
         const original=el('a','Read at '+item.publisher);original.href=item.url;
         original.rel='noopener noreferrer';original.target='_blank';body.append(original);
-        if(item.direct)trackingDetails(body,item);
+        if(item.direct){
+          trackingDetails(body,item);
+          const chart=el('section');chart.className='story-price';
+          chart.append(el('strong',item.name+' price around publication'),el('p','Loading price history…'));body.append(chart);
+          request('/api/history?'+new URLSearchParams({coin:item.coin,days:'7'})).then(data=>{
+            if(!row.open || row.story.url!==item.url)return;
+            const points=data.points.filter(([time])=>Math.abs(time-item.time)<=12*3600000);
+            chart.replaceChildren(el('strong',item.name+' price · 12 hours before and after publication'));
+            if(points.length<2){chart.append(el('p','Price observations around publication are unavailable.'));return;}
+            chart.append(el('p','Article published '+storyTime(item.time)+'. Times shown in UTC. Price movement alone does not establish a cause.'),
+              timeline(points,{gapMs:3*3600000}));
+          }).catch(()=>{if(row.open)chart.replaceChildren(el('p','Price history is unavailable.'));});
+        }
       };
     }
     row.story=story;
