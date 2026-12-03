@@ -1,7 +1,7 @@
 import {mkdir,readFile,readdir,rename,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pulseData} from '../web/pulse-data.js';
-import {checkClaim,claimId,windows} from './claim-check.mjs';
+import {checkClaim,checkPlan,claimId} from './claim-check.mjs';
 
 const minute=60000, week=7*24*60*minute;
 const complete = status => ['rose','fell','flat'].includes(status);
@@ -34,6 +34,7 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
     const checks=checksOf(entry);
     return {id,version,status:record?.result.status || 'queued',next:entry.next,
       published:record?.inputs.startedAt, window:record?.result.window, articleTime:entry.story.time, before:record?.result.before,after:record?.result.after,
+      plan:entry.plan,
       retrying:entry.retrying,usual:record?.result.usual,checks:checks.length,late:checks.filter(e=>e.ran-e.due>onTime).length,
       lastCheck:checks.at(-1) ?? null};
   }
@@ -55,23 +56,25 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
     const now=clock();
     for(const story of stories){
       const id=claimId(story);
-      if(!id || entries.has(id)) continue;
-      const close=windows(story.time).afterEnd*1000;
-      const pending=now<close;
-      const versions=pending?[await checkClaim(story,read,clock)]:[];
-      const next=pending?close:now;
-      await store(id,{story,versions,next,retrying:false,log:[{event:'scheduled',at:now,due:next}]});
+      if(!id || entries.has(id) || !Number.isSafeInteger(story.time) || story.time>now || now-story.time>=week) continue;
+      const plan=checkPlan(story,now);
+      // This pending edition uses the scheduling timestamp even if the real clock
+      // crosses the window boundary before the plan reaches disk.
+      const versions=plan.scheduledBeforeClose?[await checkClaim(story,read,()=>now,undefined,plan)]:[];
+      const next=plan.firstDue;
+      await store(id,{story,plan,versions,next,retrying:false,log:[{event:'scheduled',at:now,due:next}]});
     }
     const due=[...entries].filter(([,e])=>e.next!==null && e.next<=now)
       .sort((a,b)=>a[1].next-b[1].next);
     // At most two reports per minute, including catch-up after a restart.
     for(const [id,entry] of due.slice(0,2)){
-      if(now-entry.story.time>week && entry.versions.some(v=>v.result.status!=='pending')){
-        await store(id,{...entry,next:null,log:logged(entry,{event:'closed',at:now})});continue;
+      const ran=clock();
+      if(ran-entry.story.time>=week){
+        await store(id,{...entry,next:null,retrying:false,log:logged(entry,{event:'closed',at:ran})});continue;
       }
       const prior=entry.versions.at(-1);
       const lock=entry.versions.find(v=>v.result.pools.length===2)?.inputs.discovery;
-      const record=await checkClaim(entry.story,read,clock,lock);
+      const record=await checkClaim(entry.story,read,clock,lock,entry.plan);
       const failed=Boolean(record.inputs.discovery?.error || record.inputs.charts.some(c=>c.error));
       const versions=[...entry.versions];
       // A temporary upstream failure cannot retract an already published observation.
@@ -79,12 +82,17 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
          (JSON.stringify(prior?.result)!==JSON.stringify(record.result) ||
           JSON.stringify(prior && pulseData(prior))!==JSON.stringify(pulseData(record)))) versions.push(record);
       const delay=complete(record.result.status)?360*minute:15*minute;
-      const item={event:'checked',due:entry.next,ran:now,status:record.result.status,failed,edition:versions.length};
-      await store(id,{...entry,versions,next:now+delay,retrying:failed,log:logged(entry,item)});
+      const item={event:'checked',due:entry.next,ran,status:record.result.status,failed,edition:versions.length};
+      await store(id,{...entry,versions,next:clock()+delay,retrying:failed,log:logged(entry,item)});
     }
   }
   let running;
   return {summary,lookup,
+    followed(){
+      return [...entries].filter(([,entry])=>entry.next!==null)
+        .sort((a,b)=>b[1].story.time-a[1].story.time).slice(0,6)
+        .map(([id,{story:{title,url,time,publisher}}])=>({title,url,time,publisher,claim:summary(id)}));
+    },
     // Across every story Vision follows: how many checks it ran, how many ran late, and the next one due.
     promises(){
       let checks=0,late=0,following=0,next=null;

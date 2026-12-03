@@ -321,15 +321,11 @@ async function readStories(){
       feature.replaceChildren(el('h3','Trading volume '+direction+' across two SOL/USDC pools'),
         el('p',f.articleTime?'Article published '+storyTime(f.articleTime):'Compared around publication.'),labels,link);
     }
-    const followed=byId('follow-cards'),seen=new Set(),items=[];
-    for(const card of Object.values(watch.cards))for(const story of card.stories){
-      if(story.claim && !seen.has(story.claim.id)){seen.add(story.claim.id);items.push(story);}
-    }
-    items.sort((a,b)=>b.time-a.time);
+    const followed=byId('follow-cards'),items=watch.followed;
     // Tickets with the promised check's timeline, its stamp and, once checked, the usual range (follow.js).
     renderFollow(followed,items.slice(0,3));
     promiseStrip(byId('promise-strip'),watch.promises);
-    if(!items.length)followed.append(el('p','No eligible SOL or USDC stories are being followed yet.'));
+    if(!items.length)followed.append(el('p','No SOL/USDC follow-ups are active yet.'));
     lastWatch=watch;newsFailed=false;
     renderNews();
   }catch{

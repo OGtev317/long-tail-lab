@@ -2,7 +2,7 @@
 // of its own promised checks, including after a restart.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {checkClaim,claimId,replay} from '../src/claim-check.mjs';
@@ -152,4 +152,58 @@ test('a newer method is labeled a method update, not a correction of the observa
   assert.deepEqual([latest.edition, latest.methodUpdate, latest.correction], [2, true, false]);
   assert.equal(latest.result.usual.status, 'measured');
   assert.equal(desk.lookup(id, '1').result.usual, undefined, 'the earlier edition keeps its method');
+});
+
+test('an early plan reaches disk before any outcome read and survives a restart and headline rotation', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'vision-fixed-plan-'));
+  t.after(() => rm(directory, {recursive:true, force:true}));
+  const id = claimId(story), end = close*1000;
+  let now = end-1, firstClockCall = true, reads = 0, savedPlan;
+  const observed = reader();
+  const read = async path => {
+    const entry = JSON.parse(await readFile(join(directory, id+'.json'), 'utf8'));
+    assert.deepEqual(entry.plan, savedPlan, 'the commitment is on disk before the provider call');
+    reads++;
+    return observed(path);
+  };
+  // Cross the boundary between the first tick's scheduling calculation and any
+  // later clock reads. The pending edition must still make no provider calls.
+  let desk = await createClaimDesk({directory, read, clock:()=>firstClockCall ? (firstClockCall=false,now) : end});
+  await desk.tick([story]);
+  savedPlan = desk.lookup(id,null).inputs.plan;
+  assert.deepEqual([savedPlan.market,savedPlan.scheduledAt,savedPlan.firstDue,savedPlan.scheduledBeforeClose],
+    ['SOL/USDC',end-1,end,true]);
+  assert.equal(reads, 0);
+  now = end + 3*60_000;
+  desk = await createClaimDesk({directory, read, clock:()=>now});
+  assert.deepEqual(desk.followed().map(({claim})=>claim.id), [id]);
+  await desk.tick([]);
+  const report = desk.lookup(id,null);
+  assert.equal(reads, 3);
+  assert.deepEqual(report.inputs.plan, savedPlan);
+  assert.deepEqual(replay(report.inputs), report.result);
+  assert.equal(desk.followed()[0].claim.late, 1);
+  const changed = structuredClone(report.inputs);
+  changed.plan.window.beforeStart--;
+  assert.throws(()=>replay(changed), /does not match the saved plan/);
+});
+
+test('a story discovered after its window closes is marked retrospective and queued stories age out', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'vision-closed-plan-'));
+  t.after(() => rm(directory, {recursive:true, force:true}));
+  let now = noon+60_000, reads = 0;
+  const observed = reader();
+  const desk = await createClaimDesk({directory, read: path=>{reads++;return observed(path);}, clock:()=>now});
+  await desk.tick([story]);
+  assert.equal(desk.summary(claimId(story)).status, 'pending');
+  now = noon+7*day*1000+10_000;
+  const recent = {...story,url:'https://example.org/late',time:now-5*hour*1000};
+  const future = {...story,url:'https://example.org/future',time:now+1};
+  await desk.tick([recent,future]);
+  assert.equal(desk.summary(claimId(story)).next, null);
+  assert.equal(desk.lookup(claimId(story),null).log.at(-1).event, 'closed');
+  assert.equal(desk.summary(claimId(future)), null);
+  assert.deepEqual(desk.followed().map(({claim})=>[claim.id,claim.plan.scheduledBeforeClose,claim.plan.firstDue]),
+    [[claimId(recent),false,now]]);
+  assert.equal(reads, 3, 'only the retrospective story used the provider');
 });

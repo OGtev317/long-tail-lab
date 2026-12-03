@@ -1,16 +1,16 @@
 # Vision · follow-through for Solana news
 
-Headlines fade. Vision comes back with the data. Vision is an agent that follows Solana stories from CoinGecko's news feed. For each story it commits to one measurable question: did SOL/USDC trading react, and was that unusual for the time of day? It schedules the check, comes back once those hours have closed, and publishes an update you can inspect down to the individual swaps. Every figure comes from saved CoinGecko responses and replays offline.
+Vision follows Solana stories from CoinGecko's news feed. It records which market and time windows it will check, returns after those hours have closed, and shows the result and its sources. The question is how SOL/USDC volume changed around publication and where it falls in the range for the same hours in the previous week. This is market context for the story.
 
 Built for the **AI Agents** track of the December 2026 CoinGecko Long Tail hackathon. The repository started on December 2, 2026, and everything in it was built during the hackathon.
 
 ## How Vision follows a story
 
 1. **Discover.** Every five minutes, Vision reads CoinGecko's news for the assets it tracks. A story tagged SOL or USDC whose headline names the asset becomes a follow-up.
-2. **Commit.** Vision first saves a plan to disk, with a log entry. The plan covers the three UTC hours before publication and the three after, leaving out the publication hour itself, and records when the check is due.
+2. **Commit.** Before requesting pool data, Vision saves the market, formula, UTC windows, scheduling time and first check due time to disk. The plan covers three complete UTC hours before publication and three after it. If publication falls within an hour, that hour is skipped. The ticket distinguishes plans made before the window closed from those scheduled after it closed.
 3. **Check.** Once those hours have closed, Vision takes the two highest-reserve SOL/USDC pools and fetches their hourly candles for those hours and the same hours on each of the previous seven days. It computes the change and where it falls in that usual range. A missing or repeated hour withholds the figure, and Vision tries again 15 minutes later.
 4. **Return.** Vision rechecks every six hours for seven days. A changed observation becomes a new numbered edition, and earlier editions are kept.
-5. **Log.** Vision records when each check was due and when it ran, including a late run after a restart. The home page totals these, and each follow-up lists its own.
+5. **Log.** Vision records when each check was due and when it ran, including a late run after a restart. The home page lists active follow-ups from the saved schedule, so rotating headlines do not drop a pending check from that list. Each follow-up shows its recent log.
 
 ## Replay a real follow-up without a key
 

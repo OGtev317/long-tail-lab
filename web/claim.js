@@ -1,6 +1,6 @@
 import {windowLabel} from './coverage.js';
 import {pulseChart} from './pulse.js';
-import {timeline as promiseTimeline,usualSection,logSection} from './follow.js';
+import {timeline as promiseTimeline,usualSection,logSection,planNote} from './follow.js';
 const report = document.getElementById('claim-report');
 const status = document.getElementById('claim-status');
 const usd = n => n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
@@ -20,11 +20,14 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   const source = node('a',story.title);
   source.href = story.url; source.rel = 'noreferrer';
   report.append(node('small','Related story · '+story.publisher+' · '+utc(story.time)),source);
-  report.append(promiseTimeline({articleTime:story.time,status:result.status,next,lastCheck:(log ?? []).filter(e=>e.event==='checked').at(-1)},Date.now()));
+  report.append(promiseTimeline({articleTime:story.time,status:result.status,next,plan:inputs.plan},Date.now()));
+  const timing = planNote(inputs.plan);
+  if (timing) report.append(timing);
   const complete = ['rose','fell','flat'].includes(result.status);
   status.textContent = complete?'Reproducible from CoinGecko data':'Volume comparison unavailable';
   let finding;
-  if (result.status === 'pending') finding = 'The after-publication window closes at '+utc(window.afterEnd*1000)+'. Vision will check automatically.';
+  if (result.status === 'pending') finding = next===null ? 'This follow-up closed without a completed check.' :
+    'The after-publication window closes at '+utc(window.afterEnd*1000)+'. Vision checks automatically while the follow-up is active.';
   else if (!complete) finding = 'Insufficient coverage. Both selected pools need all six hourly observations.';
   else {
     finding = 'Across the two sampled pools, trading volume '+({rose:'rose',fell:'fell',flat:'was unchanged'}[result.status])+
@@ -129,7 +132,11 @@ async function load(){
     const response=await fetch(path,{headers:{'X-Pool-Brief':'desk'}});
     const data=await response.json();
     if(!response.ok) throw Error(data.error || 'Claim check unavailable.');
-    if(data.queued) status.textContent='Queued for the next scheduled check.';
+    if(data.queued) {
+      status.textContent=data.closed?'This follow-up closed without a completed check.':'Queued for the next scheduled check.';
+      const timing=planNote(data.plan);
+      report.replaceChildren(...(timing?[timing]:[]));
+    }
     else {
       const identity=JSON.stringify([data.edition,data.latest,data.retrying,data.next]);
       if(displayed!==identity){

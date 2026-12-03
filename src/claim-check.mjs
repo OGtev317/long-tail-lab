@@ -27,6 +27,25 @@ export function windows(time) {
   return {beforeStart:beforeEnd-duration, beforeEnd, afterStart, afterEnd:afterStart+duration};
 }
 
+/** The fixed question and method Vision records before reading outcome data. */
+export function checkPlan(story, scheduledAt) {
+  if (!claimId(story) || !Number.isSafeInteger(story.time) || !Number.isSafeInteger(scheduledAt) ||
+      story.time > scheduledAt) throw RangeError('Unsupported follow-up plan.');
+  const window = windows(story.time);
+  const closesAt = window.afterEnd * 1000;
+  return {formula, market:'SOL/USDC', window, scheduledAt, firstDue:Math.max(scheduledAt, closesAt),
+    scheduledBeforeClose:scheduledAt < closesAt};
+}
+
+function validatePlan(story, plan, startedAt) {
+  const expected = checkPlan({...story,direct:true}, plan.scheduledAt);
+  if (startedAt < expected.scheduledAt || plan.formula !== expected.formula || plan.market !== expected.market ||
+      plan.firstDue !== expected.firstDue || plan.scheduledBeforeClose !== expected.scheduledBeforeClose ||
+      !Object.keys(expected.window).every(key=>plan.window?.[key]===expected.window[key])) {
+    throw RangeError('Follow-up evidence does not match the saved plan.');
+  }
+}
+
 function volume(rows, start) {
   const values = new Map();
   for (const row of rows) {
@@ -88,11 +107,15 @@ function usualRange(series, window, before, after) {
 
 // Both the live response and offline replay use the same versioned arithmetic and selection rules.
 export function replay(inputs) {
-  const {story, discovery, charts, startedAt} = inputs;
+  const {story, discovery, charts, startedAt, plan} = inputs;
   const asset = assets.get(story.coin);
   const old = inputs.formula === legacy, usual = inputs.formula === formula;
   if ((!old && !usual && inputs.formula !== pairFormula) || !asset || !Number.isSafeInteger(story.time) ||
       !Number.isSafeInteger(startedAt)) throw Error('Unsupported claim evidence.');
+  if (plan) {
+    validatePlan(story, plan, startedAt);
+    if (inputs.formula !== plan.formula) throw RangeError('Follow-up evidence uses a different formula from its plan.');
+  }
   const window = windows(story.time);
   const base = {asset, window, pools:[]};
   if (startedAt < window.afterEnd*1000) return {...base,status:'pending'};
@@ -128,10 +151,14 @@ export function replay(inputs) {
   return measured;
 }
 
-export async function checkClaim(story, read, clock=Date.now, lockedDiscovery) {
+export async function checkClaim(story, read, clock=Date.now, lockedDiscovery, plan) {
   if (!claimId(story)) throw new RangeError('Unsupported story.');
   const {coin,title,url,time,publisher} = story;
   const inputs = {formula,story:{coin,title,url,time,publisher},startedAt:clock(),charts:[]};
+  if (plan) {
+    validatePlan(story, plan, inputs.startedAt);
+    inputs.plan = plan;
+  }
   const window = windows(time);
   const capture = async path => ({path,data:await read(path),retrievedAt:clock()});
   if (inputs.startedAt >= window.afterEnd*1000) {

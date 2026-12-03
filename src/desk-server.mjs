@@ -77,7 +77,7 @@ createServer(async (req,res) => {
       const cards=Object.fromEntries(Object.entries(current.cards).map(([key,card])=>[key,{
         ...card,stories:card.stories.map(story=>({...story,claim:claims.summary(claimId(story))}))
       }]));
-      return send(200,'application/json',JSON.stringify({...current,cards,finding:claims.latestFinding(),promises:claims.promises()}));
+      return send(200,'application/json',JSON.stringify({...current,cards,followed:claims.followed(),finding:claims.latestFinding(),promises:claims.promises()}));
     }
     if (url.pathname === '/api/hour-trades') {
       return send(200,'application/json',JSON.stringify(await trades.inspect(url.searchParams)));
@@ -91,7 +91,8 @@ createServer(async (req,res) => {
       const version=url.searchParams.get('v');
       const record=claims.lookup(id,version);
       if(record) return send(200,'application/json',JSON.stringify(record));
-      if(version===null && claims.summary(id)?.status==='queued') return send(202,'application/json',JSON.stringify({queued:true}));
+      const summary=claims.summary(id);
+      if(version===null && summary?.status==='queued') return send(202,'application/json',JSON.stringify({queued:true,plan:summary.plan,closed:summary.next===null}));
       return send(404,'application/json',JSON.stringify({error:'No saved edition at this address.'}));
     }
     if (url.pathname === '/api/coverage') return send(200,'application/json',JSON.stringify(await marketNews(url.searchParams.get('coin'),read)));

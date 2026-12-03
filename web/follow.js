@@ -45,6 +45,7 @@ export function windowsFor(time) {
 
 /** What a follow-up's stamp says: its state, a tone and one line about its next promise. */
 export function stateOf(claim, now) {
+  if (claim.next === null && !COMPLETE.has(claim.status)) return {stamp:'Closed',tone:'warn',note:'Vision ended its seven-day follow-up without a completed check.'};
   if (claim.retrying) return {stamp:'Retrying', tone:'warn', note:'The last data request failed. Next try '+clock(claim.next)+'.'};
   if (claim.status === 'pending') return {stamp:'Waiting', tone:'wait', note:'Vision checks at '+clock(claim.next)+', '+until(claim.next-now)+'.'};
   if (claim.status === 'queued') return {stamp:'Queued', tone:'wait', note:'The window has closed. Vision checks at its next turn.'};
@@ -59,11 +60,12 @@ function stamp(state) {
 
 /** The promise in one line: the hours before, the publication, the hours after and the check. */
 export function timeline(claim, now) {
-  const w = windowsFor(claim.articleTime);
+  const w = claim.plan?.window ?? windowsFor(claim.articleTime);
   const start = w.beforeStart, end = w.afterEnd, x = t => 12 + (t-start)/(end-start)*284;
   const checked = COMPLETE.has(claim.status), failed = !checked && !['pending','queued'].includes(claim.status);
   const label = 'Before: '+clock(w.beforeStart*1000)+' to '+clock(w.beforeEnd*1000)+'. Published '+clock(claim.articleTime)+
-    '. After: '+clock(w.afterStart*1000)+' to '+clock(w.afterEnd*1000)+'. Check '+(checked ? 'done' : 'due '+clock(end*1000))+'.';
+    '. After: '+clock(w.afterStart*1000)+' to '+clock(w.afterEnd*1000)+'. Check '+(checked ? 'done' :
+      claim.next===null ? 'closed' : 'due '+clock(claim.plan?.firstDue ?? end*1000))+'.';
   const root = shape('svg', {viewBox:'0 0 320 52', class:'follow-timeline', role:'img', 'aria-label':label});
   const text = (value, cx, y, anchor='middle') => shape('text', {x:cx, y, 'text-anchor':anchor, 'font-size':9, 'font-family':'ui-monospace, monospace', fill:MUTED}, value);
   root.append(
@@ -139,14 +141,24 @@ export function promiseStrip(node, promises) {
   node.replaceChildren(el('b', 'Vision’s log'), ...parts.map(part => el('span', part)));
 }
 
+export function planNote(plan) {
+  if (!plan) return null;
+  const scheduled = date(plan.scheduledAt)+', '+seconds(plan.scheduledAt);
+  const due = date(plan.firstDue)+', '+seconds(plan.firstDue);
+  return el('p', (plan.scheduledBeforeClose ?
+    'Scheduled before the window closed on ' : 'Scheduled after the window closed on ')+scheduled+'. First check due '+due+'.', 'ticket-note');
+}
+
 function followCard(story, now) {
   const claim = story.claim, state = stateOf(claim, now);
   const card = el('article', undefined, 'follow-card ticket tone-'+state.tone);
   const head = el('div', undefined, 'ticket-head');
   head.append(el('small', story.publisher+' · '+date(story.time)+', '+clock(story.time)), stamp(state));
   const question = el('p', undefined, 'follow-question');
-  question.append(el('span', 'Vision’s question'), document.createTextNode('Did SOL/USDC trading react, and was that unusual for the time of day?'));
+  question.append(el('span', 'Market context'), document.createTextNode('How did '+(claim.plan?.market ?? 'SOL/USDC')+' volume change around publication?'));
   card.append(head, el('h3', story.title), timeline(claim, now), question);
+  const timing = planNote(claim.plan);
+  if (timing) card.append(timing);
   if (COMPLETE.has(claim.status)) {
     const result = el('p', undefined, 'follow-result');
     const change = claim.before > 0 ? (claim.after/claim.before-1)*100 : null;
