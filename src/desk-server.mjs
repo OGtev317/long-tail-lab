@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
+import {createWatcher} from './story-watch.mjs';
 import {provider} from './market.mjs';
 import {marketNews} from './coverage.mjs';
 import {answer} from './desk.mjs';
@@ -23,6 +24,19 @@ function today(view) {
   return entry.promise;
 }
 
+const stateDir=new URL('../out/',import.meta.url);
+const stateFile=new URL('story-watch-v1.json',stateDir);
+let initial;
+try{initial=JSON.parse(await readFile(stateFile,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
+if(initial && Object.values(initial.cards).some(card=>card.stories.some(story=>!story.direct)))initial=undefined;
+if(initial)initial.discovered=0;
+const watcher=createWatcher({feed:today,read,initial,save:async snapshot=>{
+  await mkdir(stateDir,{recursive:true});
+  const temp=new URL('story-watch-'+process.pid+'.tmp',stateDir);
+  await writeFile(temp,JSON.stringify(snapshot));
+  await rename(temp,stateFile);
+}});
+function tick(){watcher.tick().catch(()=>console.error('Story tracker could not complete its local update.'));}
 const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what’s moving",'movers'],["what's moving",'movers'],['what is moving','movers'],['stablecoins','stablecoins'],['defi','defi'],['tokenized assets','assets'],['solana pools','pools'],['trending solana pools','pools']]);
 
 createServer(async (req,res) => {
@@ -40,6 +54,10 @@ createServer(async (req,res) => {
     if (req.headers['x-pool-brief'] !== 'desk' || (req.headers.origin && req.headers.origin !== origin))
       return send(403,'text/plain','Open the local dashboard.');
     if (url.pathname === '/api/today') return send(200,'application/json',JSON.stringify(await today(url.searchParams.get('view') ?? 'pools')));
+    if (url.pathname === '/api/story-watch') {
+      const snapshot=watcher.snapshot();
+      return send(200,'application/json',JSON.stringify(snapshot.checked?snapshot:await watcher.tick()));
+    }
     if (url.pathname === '/api/coverage') return send(200,'application/json',JSON.stringify(await marketNews(url.searchParams.get('coin'),read)));
     if (url.pathname === '/api/history') {
       const data=await priceHistory(url.searchParams.get('coin'),url.searchParams.get('days'),read);
@@ -56,4 +74,7 @@ createServer(async (req,res) => {
     const detail = error.message.startsWith('CoinGecko ') ? error.message : 'The request could not be completed.';
     send(502,'application/json',JSON.stringify({error:detail}));
   }
-}).listen(port,'127.0.0.1',()=>console.log('Pool Brief is available at '+origin));
+}).listen(port,'127.0.0.1',()=>{
+  console.log('Pool Brief is available at '+origin);
+  tick();setInterval(tick,60_000).unref();
+});

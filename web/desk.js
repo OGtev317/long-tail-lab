@@ -161,8 +161,70 @@ for(const [key,title] of groups){
   const article=el('article'),button=el('button',title),body=el('div'),time=el('small');
   article.className='market-card';article.dataset.market=key;button.setAttribute('aria-pressed',String(key===view));
   button.setAttribute('aria-controls','market-detail');button.onclick=()=>selectMarket(key);
-  const heading=el('h3');heading.append(button);article.append(heading,body,time);
-  byId('market-cards').append(article);cards.set(key,{button,body,time});renderCard(key);
+  const heading=el('h3'),stories=el('section');stories.className='story-watch';stories.textContent='Checking stories…';
+  heading.append(button);article.append(heading,body,time,stories);
+  byId('market-cards').append(article);cards.set(key,{button,body,time,stories});renderCard(key);
+}
+const metricLabels={price:'Price context',volume:'Rolling 24h volume',cap:'Market cap',peg:'Distance from $1 peg'};
+const storyTime=ms=>new Date(ms).toLocaleString('en-GB',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
+function metricValue(metric,value){
+  return metric==='peg'?(value>=0?'+':'')+value.toFixed(3)+'%':money(value,metric==='volume'||metric==='cap');
+}
+function renderStories(card,host,watch){
+  const expanded=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.url));
+  const heading=el('h4','Following '+card.stories.length+(card.stories.length===1?' story':' stories'));
+  host.replaceChildren(heading);
+  if(card.partial)host.append(el('small','Some news sources could not be updated.'));
+  if(!card.stories.length)host.append(el('p','No matching stories found in the past seven days.'));
+  for(const story of card.stories){
+    const group=el('div'),link=el('a',story.title);
+    link.href=story.url;link.target='_blank';link.rel='noopener noreferrer';
+    group.append(el('small',story.publisher+' · '+storyTime(story.time)),link);
+    const latest=story.last;
+    group.append(el('p',story.name+' · '+metricLabels[story.metric]+' · '+(latest?metricValue(story.metric,latest.value):'Awaiting observation')));
+    const details=el('details');details.dataset.url=story.url;details.open=expanded.has(story.url);
+    const summary=el('summary',latest?(story.available?'Observed ':'Last available ')+storyTime(latest.time):'Tracking details');
+    details.append(summary);
+    if(story.anchor && latest && ['price','peg'].includes(story.metric)){
+      const price=story.metric==='peg'?1+latest.value/100:latest.value;
+      const change=(price/story.anchor.price-1)*100;
+      group.append(el('p',(change>0?'+':'')+change.toFixed(2)+'% in asset price since the pre-publication sample'));
+      details.append(el('p','Price at or before publication: '+money(story.anchor.price)+' at '+storyTime(story.anchor.time)+'.'));
+    }
+    if(story.revised)details.append(el('p','Updated headline observed '+storyTime(story.revised)+'.'));
+    if(story.first && latest){
+      const first=story.first,delta=latest.value-first.value;
+      let change='Waiting for a second observation.';
+      if(latest.time>first.time){
+        if(story.metric==='peg')change='Change since tracking began: '+delta.toFixed(3)+' percentage points.';
+        else if(first.value>0)change='Change since tracking began: '+(delta/first.value*100).toFixed(2)+'%.';
+      }
+      details.append(el('p','First tracked: '+metricValue(story.metric,first.value)+' at '+storyTime(first.time)+'. '+change));
+    }
+    details.append(el('p','CoinGecko market data for '+story.coin+'. Last check: '+storyTime(watch.checked)+'.'));
+    group.append(details);host.append(group);
+  }
+}
+let watchChecked=0, storyRequest=false;
+async function readStories(){
+  if(storyRequest)return;
+  storyRequest=true;
+  try{
+    const watch=await request('/api/story-watch');
+    if(!watch.checked || watch.checked===watchChecked)return;
+    watchChecked=watch.checked;
+    for(const [key,card] of Object.entries(watch.cards)){
+      if(cards.has(key))renderStories(card,cards.get(key).stories,watch);
+    }
+  }catch{
+    watchChecked=0;
+    for(const {stories} of cards.values()){
+      if(!stories.querySelector('h4'))stories.textContent='Story updates unavailable.';
+      else if(!stories.querySelector('.watch-error')){
+        const note=el('p','Showing saved stories. Latest check unavailable.');note.className='watch-error';stories.prepend(note);
+      }
+    }
+  }finally{storyRequest=false;}
 }
 byId('detail-title').tabIndex=-1;
 let latestQuoteTime='';
@@ -197,7 +259,10 @@ async function refresh(){
     }));
   }finally{busy=false;byId('refresh').disabled=false;}
 }
-byId('refresh').onclick=refresh;refresh();
+byId('refresh').onclick=()=>{refresh();readStories();};
+refresh();readStories();
+setInterval(()=>{if(!document.hidden)readStories();},60_000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)readStories();});
 let ticks=0, checkingQuotes=false;
 setInterval(async()=>{
   if(document.hidden || busy || checkingQuotes)return;
