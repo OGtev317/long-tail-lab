@@ -1,0 +1,83 @@
+/* Vision's follow-through identity: tickets with status stamps, the promise timeline, the usual
+   range and Vision's log. Loaded after desk.css and builds on its v12 direction.
+   Contrast: small orange text uses #b8390a (4.9:1 on the page, 5.8:1 on white). The bright
+   #e0480f (3.5:1) is only for large display text and marks. */
+:root{--v-ink:#112139;--v-muted:#526784;--v-line:#c9d4e2;--v-paper:#e6edf5;--v-card:#f9fbfd;--v-orange:#e0480f;--v-deep:#b8390a;--v-done:#15803d;--v-wait:#3b5b8c;--v-warn:#b45309;--v-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* The wordmark: a story (the dot) and the arrow that comes back to it. */
+.wordmark{display:inline-flex;align-items:center;gap:.5rem;color:var(--v-ink);text-decoration:none;font:700 1.75rem/1 Georgia,serif;letter-spacing:-.045em}
+.wordmark svg{width:1.85rem;height:1.85rem;flex:none}
+.wordmark:focus-visible{outline:3px solid var(--v-orange);outline-offset:4px;border-radius:.3rem}
+
+/* The headline sits on reporter's graph paper that fades out. */
+.market-home .follow-intro{position:relative;isolation:isolate}
+.market-home .follow-intro::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgba(17,33,57,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(17,33,57,.075) 1px,transparent 1px);background-size:28px 28px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 80% at 28% 45%,#000 30%,transparent 78%);mask-image:radial-gradient(ellipse 70% 80% at 28% 45%,#000 30%,transparent 78%)}
+.market-home .follow-intro small{color:var(--v-deep)}
+.market-home .follow-intro h1 em{color:var(--v-orange)}
+
+/* Vision's log: one ledger line of what it promised and kept. */
+.market-home .follow-intro .promise-strip,.promise-strip{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .9rem;margin:1.5rem 0 0;padding:.6rem .95rem;max-width:fit-content;border:1px solid var(--v-line);border-left:4px solid var(--v-orange);border-radius:.6rem;background:var(--v-card);font:600 .8rem/1.4 var(--v-mono);color:var(--v-ink)}
+.promise-strip b{font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--v-deep)}
+.promise-strip span{white-space:nowrap}
+.market-home .follow-title small{font:700 .7rem var(--v-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--v-wait);border:1px solid #b9c7da;border-radius:1rem;padding:.15rem .55rem}
+
+/* Each followed story is a ticket: a torn edge under its header, a stamp for its state. */
+.market-home #follow-cards .follow-card.ticket{position:relative;gap:.7rem;padding:1.2rem 1.25rem 1.1rem;background:var(--v-card);border:1px solid var(--v-line);border-radius:.9rem;
+  box-shadow:0 1px 0 rgba(17,33,57,.04),0 14px 28px -22px rgba(17,33,57,.45);transition:transform .15s ease,box-shadow .15s ease}
+.market-home #follow-cards .follow-card.ticket:hover{transform:translateY(-2px);box-shadow:0 1px 0 rgba(17,33,57,.04),0 18px 32px -20px rgba(17,33,57,.5)}
+.ticket::before,.ticket::after{content:"";position:absolute;top:3.38rem;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--v-paper);border:1px solid var(--v-line)}
+.ticket::before{left:-.6rem;clip-path:inset(0 0 0 50%)}
+.ticket::after{right:-.6rem;clip-path:inset(0 50% 0 0)}
+.ticket-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;height:2.75rem;padding-bottom:.75rem;border-bottom:1.5px dashed #b9c7da}
+.market-home .ticket-head small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 .7rem var(--v-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--v-muted)}
+.stamp{flex:none;padding:.1rem .5rem;border:2px solid currentColor;border-radius:.3rem;background:rgba(255,255,255,.65);font:800 .66rem/1.35 var(--v-mono);letter-spacing:.16em;text-transform:uppercase;transform:rotate(-4deg)}
+.stamp.tone-done{color:var(--v-done)}.stamp.tone-wait{color:var(--v-wait)}.stamp.tone-warn{color:var(--v-warn)}
+.follow-timeline{display:block;width:100%;height:auto}
+.market-home .ticket .follow-question{border-left:0;padding:0;color:var(--v-ink);font-size:.93rem;line-height:1.4}
+.ticket .follow-question span{display:block;margin-bottom:.15rem;font:700 .66rem var(--v-mono);letter-spacing:.13em;text-transform:uppercase;color:var(--v-deep)}
+.follow-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .6rem}
+.follow-result strong{font:700 1.3rem var(--v-mono);letter-spacing:-.04em;color:var(--v-ink)}
+.follow-result span{font-size:.8rem;color:var(--v-muted)}
+.usual{display:grid;gap:.3rem}
+.usual-bar{display:block;width:100%;height:auto}
+.usual-note{font-size:.86rem;font-weight:650;color:var(--v-ink)}
+.usual-legend{display:flex;flex-wrap:wrap;gap:.15rem .8rem;font:.7rem var(--v-mono);color:var(--v-muted)}
+.market-home .ticket .ticket-note{margin-top:auto;font-size:.8rem;color:var(--v-muted)}
+.market-home #follow-cards .ticket .ticket-link{margin:0;padding:0;background:none;border-radius:0;text-align:left;color:var(--v-deep);font-weight:750;text-decoration:none}
+.market-home #follow-cards .ticket .ticket-link::after{content:"";position:absolute;inset:0;border-radius:.9rem}
+.market-home #follow-cards .ticket .ticket-link:hover{background:none;text-decoration:underline}
+.market-home #follow-cards .ticket .ticket-link:focus-visible{outline:none}
+.market-home #follow-cards .ticket:focus-within{outline:3px solid var(--v-orange);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.market-home #follow-cards .follow-card.ticket{transition:none}.market-home #follow-cards .follow-card.ticket:hover{transform:none}}
+
+/* The follow-up page uses the same identity. */
+body.follow-page{background:var(--v-paper);color:var(--v-ink)}
+.follow-page header{border-color:var(--v-line)}
+.follow-page header>a:not(.wordmark){color:var(--v-deep);font-weight:650}
+.follow-page h1{font:700 clamp(2rem,5vw,3rem)/1.08 Georgia,serif;letter-spacing:-.035em}
+.follow-page #claim-report>h2{font:700 1.4rem/1.3 Georgia,serif;margin:.8rem 0 .4rem}
+.follow-page #claim-report a{color:var(--v-deep)}
+.follow-page #claim-status{font:700 .72rem var(--v-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--v-done);margin:.4rem 0 1rem}
+.follow-page .follow-timeline{max-width:36rem;margin:1rem 0 .5rem}
+.usual-section,.promise-log{margin:1.6rem 0;padding:1.2rem 1.3rem;background:var(--v-card);border:1px solid var(--v-line);border-radius:.9rem}
+.usual-section>h3,.promise-log>h3{font:700 1.2rem Georgia,serif;margin:0 0 .45rem}
+.usual-section>p,.promise-log>p{margin:0 0 .6rem}
+.usual-table{width:100%;border-collapse:collapse;margin:.9rem 0 .4rem;font-size:.85rem}
+.usual-table caption{caption-side:top;text-align:left;color:var(--v-muted);font-size:.8rem;margin-bottom:.4rem}
+.usual-table th,.usual-table td{padding:.35rem .5rem;border-bottom:1px solid var(--v-line);text-align:right;font-variant-numeric:tabular-nums}
+.usual-table th:first-child{text-align:left;font-weight:600}
+.usual-table tr:first-child th{font:700 .66rem var(--v-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--v-muted)}
+.usual-table .story-day{background:#fff1ea}
+.usual-table .story-day th,.usual-table .story-day td{font-weight:750}
+.usual-table td[colspan]{text-align:left;color:var(--v-muted);font-style:italic}
+.promise-log ol{list-style:none;margin:.5rem 0 0 .4rem;padding:0;border-left:2px solid var(--v-line)}
+.promise-log li{position:relative;display:grid;gap:.05rem;padding:.3rem 0 .6rem 1.1rem}
+.promise-log li::before{content:"";position:absolute;left:-.45rem;top:.55rem;width:.75rem;height:.75rem;border-radius:50%;background:var(--v-card);border:2px solid var(--v-done)}
+.promise-log li.log-scheduled::before{border-color:var(--v-wait)}
+.promise-log li.late::before,.promise-log li.log-closed::before{border-color:var(--v-warn)}
+.promise-log li b{font-size:.86rem}
+.promise-log li span{font:.8rem var(--v-mono)}
+.promise-log li small{color:var(--v-muted)}
+@media (max-width:38rem){.usual-section,.promise-log{padding:1rem}.usual-table{font-size:.78rem}.usual-table th,.usual-table td{padding:.3rem .3rem}}

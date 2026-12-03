@@ -1,5 +1,6 @@
 import {coverageList,windowLabel} from './coverage.js';
 import {timeline} from './charts.js';
+import {renderFollow,promiseStrip} from './follow.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
   const node=document.createElement(tag);
@@ -325,16 +326,9 @@ async function readStories(){
       if(story.claim && !seen.has(story.claim.id)){seen.add(story.claim.id);items.push(story);}
     }
     items.sort((a,b)=>b.time-a.time);
-    followed.replaceChildren();
-    for(const story of items.slice(0,3)){
-      const card=el('article');card.className='follow-card';
-      card.append(el('small',story.publisher+' · '+storyTime(story.time)),el('h3',story.title));
-      const question=el('p','How did SOL/USDC volume change around publication?');question.className='follow-question';
-      const state=story.claim.status==='pending'?'Waiting until '+storyTime(story.claim.next):
-        story.claim.status==='queued'?'Queued for checking':story.claim.status==='insufficient'?'Insufficient coverage':'Update available';
-      const link=el('a','View follow-up');link.href='/claim?id='+encodeURIComponent(story.claim.id);
-      card.append(question,el('small',state),link);followed.append(card);
-    }
+    // Tickets with the promised check's timeline, its stamp and, once checked, the usual range (follow.js).
+    renderFollow(followed,items.slice(0,3));
+    promiseStrip(byId('promise-strip'),watch.promises);
     if(!items.length)followed.append(el('p','No eligible SOL or USDC stories are being followed yet.'));
     lastWatch=watch;newsFailed=false;
     renderNews();
