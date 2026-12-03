@@ -71,3 +71,8 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .quote-feed button{background:#213e53;border:1px solid #46687b;border-bottom:3px solid #0e2534;text-align:left;color:#fff}
 .quote-feed button:hover{background:#2e5067}.quote-feed button small,.quote-feed button b{display:block}
 .quote-feed button b{font-variant-numeric:tabular-nums}
+.related-media{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}
+.related-media h4{font:600 1.2rem Georgia,serif;margin:0 0 .4rem}
+.related-media article{background:transparent;border:0;border-left:3px solid #378477;border-radius:0;margin:.8rem 0;padding:.2rem .75rem}
+.related-media a{display:block;font-weight:650;overflow-wrap:anywhere;text-decoration-color:#96b5ac;text-underline-offset:.15em}
+.related-media article p{font-size:.9rem}

@@ -1,3 +1,4 @@
+import {coverageList} from './coverage.js';
 import {priceExplorer,timeline} from './charts.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
@@ -48,6 +49,8 @@ function display(data,target,chat=false) {
   if(data.hours?.length) {
     target.append(timeline(data.hours.map(([seconds,volume])=>[seconds*1000,volume]),{bars:true}));
   }
+  if(data.stories)target.append(coverageList(data));
+  else if(chat && data.coin)target.append(action('Related headlines','News for '+data.coin));
   if (data.rows) target.append(data.rows.length?marketsTable(data.rows):el('p','No observations returned.'));
   if (data.pools) {
     const grid=el('div');grid.className='grid';
@@ -63,6 +66,11 @@ function display(data,target,chat=false) {
       grid.append(card);
     }
     target.append(data.pools.length?grid:el('p','No eligible Solana pools returned.'));
+    if(!chat) {
+      const news=el('div','Checking Solana network coverage…');target.append(news);
+      request('/api/coverage?coin=solana').then(data=>news.replaceChildren(coverageList(data,{name:'Solana network'})))
+        .catch(()=>{news.textContent='Solana network news is unavailable.';});
+    }
   }
   if (data.sources.length) {
     const details=el('details');details.append(el('summary','View source'),el('p','CoinGecko · Retrieved '+data.retrieved));

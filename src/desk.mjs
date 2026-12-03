@@ -1,3 +1,4 @@
+import {marketNews} from './coverage.mjs';
 import {isAddress, windowClose} from './market.mjs';
 
 export const trendPath = '/onchain/networks/solana/trending_pools?duration=24h&page=1';
@@ -62,12 +63,12 @@ export async function answer(question, read, now = Date.now(), previousCoin = nu
       detail:detail+' '+usd(stats.peak)+' in each peak hour out of '+usd(stats.total)+'.',hours:stats.hours,sources:[path]};
   }
   let text = q.toLowerCase().replace(/^(?:what is|what's|show me|give me) (?:the )?/, '').replace(/\s+(?:right now|now)$/, '');
-  const followup=text.match(/^(?:(?:what about|and) )?(?:its |the )?(price|volume|24h volume|change|24h change)$/);
+  const followup=text.match(/^(?:(?:what about|and) )?(?:its |the )?(news|price|volume|24h volume|change|24h change)$/);
   if (followup && previousCoin && /^[a-z0-9][a-z0-9-]{0,90}$/.test(previousCoin)) {
     const kind=followup[1].replace(/^(volume|change)$/,'24h $1');
     text=kind+' of '+previousCoin;
   }
-  const metric = '(price|24h volume|24h change)';
+  const metric = '(news|price|24h volume|24h change)';
   const id = '([a-z0-9][a-z0-9-]{0,90})';
   const forward = text.match(new RegExp('^'+metric+' (?:of |for )?'+id+'$'));
   const reverse = text.match(new RegExp('^'+id+' '+metric+'$'));
@@ -75,6 +76,7 @@ export async function answer(question, read, now = Date.now(), previousCoin = nu
   const kind = forward ? forward[1] : reverse[2];
   const name = forward ? forward[2] : reverse[1];
   const coin = aliases.get(name) || name;
+  if(kind==='news')return marketNews(coin,read,now);
   const path = '/simple/price?ids='+coin+'&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true';
   const result = (await read(path))?.[coin];
   const value = result?.[{'price':'usd','24h volume':'usd_24h_vol','24h change':'usd_24h_change'}[kind]];
