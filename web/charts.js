@@ -24,30 +24,81 @@ export function timeline(points,{bars=false,gapMs,onExplain}) {
   const low=bars?0:Math.min(...values),high=Math.max(...values);
   const extent=make('small',bars?'Bar height shows USD traded per hour.':'Price scale: '+usd(low)+' to '+usd(high)+'.');
   box.append(extent);
-  const W=900,H=154,pad=8;
-  const x=t=>bars?(t-first+1800000)/(last-first+3600000)*W:pad+(t-first)/(last-first)*(W-2*pad);
-  const y=v=>high===low?H/2:H-pad-(v-low)/(high-low)*(H-pad*2);
+  // Orthographic projection: time and value stay on the front plane. Depth is a display setting.
+  const toolbar=make('div');toolbar.className='depth-switch';
+  const modes=['Flat','3D'].map(label=>{
+    const button=make('button',label);
+    button.onclick=()=>{depth=label==='3D';draw(index);};
+    toolbar.append(button);return button;
+  });
+  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Chart projection');
+  box.insertBefore(toolbar,chart);
+  const W=900,H=190,left=14,right=W-38,top=25,bottom=H-19;
+  const x=t=>bars?left+(t-first+1800000)/(last-first+3600000)*(right-left):left+(t-first)/(last-first)*(right-left);
+  const y=v=>high===low?(top+bottom)/2:bottom-(v-low)/(high-low)*(bottom-top);
+  let depth=true;
+  chart.width=W*2;chart.height=H*2;
+  const ctx=chart.getContext('2d');
+  const segments=[];
+  for(const [i,[time,value]] of points.entries()){
+    if(!i || time-points[i-1][0]>gapMs) segments.push([]);
+    segments.at(-1).push([x(time),y(value)]);
+  }
+  function path(coords,fill,stroke) {
+    ctx.beginPath();ctx.moveTo(...coords[0]);
+    for(let i=1;i<coords.length;i++)ctx.lineTo(...coords[i]);
+    if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+    if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}
+  }
   function draw(next) {
     index=next;range.value=String(index);
     const [t,v]=points[index];
     readout.textContent=usd(v);stamp.textContent=date(t);
     range.setAttribute('aria-valuetext',unit+' '+usd(v)+' at '+date(t));
-    chart.width=W*2;chart.height=H*2;
-    const ctx=chart.getContext('2d');if(!ctx)return;
-    ctx.scale(2,2);ctx.strokeStyle='#dde6df';ctx.lineWidth=1;
-    for(const level of [pad,H/2,H-pad]){ctx.beginPath();ctx.moveTo(0,level);ctx.lineTo(W,level);ctx.stroke();}
-    if(bars){
-      const width=W/points.length*.74;
-      for(const [time,value] of points){ctx.fillStyle=time===t?'#193f35':'#82ad8e';ctx.fillRect(x(time)-width/2,y(value),width,H-pad-y(value));}
-    }else{
-      ctx.lineWidth=3;ctx.strokeStyle='#227654';ctx.lineJoin='round';ctx.beginPath();
-      points.forEach(([time,value],i)=>{
-        if(i===0 || time-points[i-1][0]>gapMs) ctx.moveTo(x(time),y(value));
-        else ctx.lineTo(x(time),y(value));
-      });ctx.stroke();
+    modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(Boolean(i)===depth)));
+    if(!ctx)return;
+    ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+    const dx=depth?17:0, dy=depth?12:0;
+    const tones=bars?['#a98aff','#905cff','#513897']:['#83fff0','#20cfc6','#2278bf'];
+    ctx.lineJoin='round';ctx.lineWidth=1;
+    path([[left,bottom],[right,bottom],[right+dx,bottom-dy],[left+dx,bottom-dy]],'#19394b');
+    for(const level of [top,(top+bottom)/2,bottom]){
+      path([[left,level],[left+dx,level-dy],[right+dx,level-dy]],null,'#406174');
     }
-    ctx.strokeStyle='#637e6f';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(t),0);ctx.lineTo(x(t),H);ctx.stroke();
-    ctx.fillStyle='#163e32';ctx.beginPath();ctx.arc(x(t),y(v),5,0,Math.PI*2);ctx.fill();
+    for(let n=0;n<=8;n++){
+      const gx=left+n*(right-left)/8;
+      path([[gx,bottom],[gx+dx,bottom-dy],[gx+dx,top-dy]],null,'#2b485a');
+    }
+    const face=ctx.createLinearGradient(0,top,0,bottom);
+    face.addColorStop(0,tones[1]);face.addColorStop(1,bars?'#4c398f':'#155581');
+    if(bars){
+      const width=(right-left)/points.length*.66;
+      const side=Math.min(dx,width*.34),lift=side*.7;
+      for(const [time,value] of points){
+        if(value===0)continue;
+        const l=x(time)-width/2,r=l+width,h=y(value);
+        const selected=time===t;
+        path([[l,h],[r,h],[r,bottom],[l,bottom]],selected?'#eaa448':face);
+        if(depth){
+          path([[r,h],[r+side,h-lift],[r+side,bottom-lift],[r,bottom]],selected?'#9e612f':tones[2]);
+          path([[l,h],[l+side,h-lift],[r+side,h-lift],[r,h]],selected?'#ffdc9b':tones[0]);
+        }
+      }
+    }else{
+      for(const seg of segments){
+        const [x0]=seg[0], [xn,yn]=seg.at(-1);
+        if(depth){
+          const back=seg.map(([px,py])=>[px+dx,py-dy]);
+          path([...seg,...back.reverse()],tones[1]);
+          path([[xn,yn],[xn+dx,yn-dy],[xn+dx,bottom-dy],[xn,bottom]],tones[2]);
+        }
+        path([[x0,bottom],...seg,[xn,bottom]],face);
+        ctx.lineWidth=2.4;path(seg,null,tones[0]);
+        if(seg.length===1){ctx.fillStyle=tones[0];ctx.fillRect(x0-1,yn-1,2,2);}
+      }
+    }
+    ctx.lineWidth=1;ctx.setLineDash([4,4]);path([[x(t),top],[x(t),bottom]],null,'#fff7d1');ctx.setLineDash([]);
+    ctx.fillStyle='#ffe0a0';ctx.beginPath();ctx.arc(x(t),y(v),4.5,0,Math.PI*2);ctx.fill();
   }
   function inspect(event){
     const rect=chart.getBoundingClientRect(),target=(event.clientX-rect.left)/rect.width*W;

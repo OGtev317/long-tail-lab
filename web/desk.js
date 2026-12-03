@@ -151,12 +151,29 @@ function renderCard(key){
 }
 for(const [key,title] of groups){
   const article=el('article'),button=el('button',title),body=el('div'),time=el('small');
-  article.className='market-card';button.setAttribute('aria-pressed',String(key===view));
+  article.className='market-card';article.dataset.market=key;button.setAttribute('aria-pressed',String(key===view));
   button.setAttribute('aria-controls','market-detail');button.onclick=()=>selectMarket(key);
   const heading=el('h3');heading.append(button);article.append(heading,body,time);
   byId('market-cards').append(article);cards.set(key,{button,body,time});renderCard(key);
 }
 byId('detail-title').tabIndex=-1;
+let latestQuoteTime='';
+function showQuotes(data){
+  if(latestQuoteTime && data.retrieved<latestQuoteTime)return;
+  latestQuoteTime=data.retrieved;
+  byId('quote-time').textContent='Retrieved '+utc(data.retrieved)+' · checks every minute';
+  const quotes=byId('quotes');quotes.replaceChildren();
+  for(const row of data.rows.filter(r=>Number.isFinite(r.price)).slice(0,6)){
+    const button=action('', 'Price of '+row.id);
+    button.setAttribute('aria-label','Ask Vision for the price of '+row.name);
+    button.append(el('small',row.symbol),el('b',money(row.price)));
+    quotes.append(button);
+  }
+  if(!quotes.childElementCount)quotes.textContent='No verified price observations.';
+}
+function quoteError(){
+  byId('quote-time').textContent=latestQuoteTime?'Previous prices · '+utc(latestQuoteTime)+' · refresh failed':'Live prices unavailable';
+}
 async function refresh(){
   if(busy)return;
   busy=true;byId('refresh').disabled=true;
@@ -165,11 +182,20 @@ async function refresh(){
       try{
         const data=await request('/api/today?view='+key);
         snapshots.set(key,data);errors.delete(key);
-      }catch(error){errors.set(key,error.message);}
+        if(key==='coins')showQuotes(data);
+      }catch(error){errors.set(key,error.message);if(key==='coins')quoteError();}
       renderCard(key);
       if(key===view)renderDetail();
     }));
   }finally{busy=false;byId('refresh').disabled=false;}
 }
 byId('refresh').onclick=refresh;refresh();
-setInterval(()=>{if(!document.hidden)refresh();},300_000);
+let ticks=0, checkingQuotes=false;
+setInterval(async()=>{
+  if(document.hidden || busy || checkingQuotes)return;
+  if(++ticks%5===0){refresh();return;}
+  checkingQuotes=true;
+  try{showQuotes(await request('/api/today?view=coins'));}
+  catch{quoteError();}
+  finally{checkingQuotes=false;}
+},60_000);

@@ -40,4 +40,6 @@ Before submission: verify real responses for multiple mints, choose a real case 
 
 ## Explore the charts
 
+The **Latest prices** feed checks CoinGecko every minute while visible. Selecting a quote opens a price question in Vision. Market cards refresh every five minutes. Price ribbons and hourly volume columns use a fixed depth in 3D mode. Switch to **Flat** to view the same underlying observations.
+
 In **Live markets**, choose a coin and switch between 24 hours and 7 days. The line connects price samples by time. Move over it, tap it, or focus the slider and press the arrow keys to read an observed USD price and its UTC time. **Ask Vision about this point** explains that observation using the same snapshot. Expand **Chart source** to inspect the request. Solana pool cards compare trailing 24-hour volumes within the displayed group. Their busiest-hour answers include an interactive bar chart of the completed hours. [CoinGecko historical prices](https://docs.coingecko.com/reference/coins-id-market-chart)
