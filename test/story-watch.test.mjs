@@ -61,7 +61,7 @@ test('discovery falls back to further card members when first-ranked assets have
     return {delta:{usd:8,last_updated_at:start/1000}};
   }});
   const snapshot=await watcher.tick();
-  assert.deepEqual(snapshot.cards.assets.stories.map(s=>s.coin),['delta','delta','delta']);
-  assert.equal(snapshot.cards.assets.stories[0].anchor,null);
+  assert.deepEqual(snapshot.cards.coins.stories.map(s=>s.coin),['delta','delta','delta']);
+  assert.equal(snapshot.cards.coins.stories[0].anchor,null);
   assert.equal(snapshot.cards.pools.stories.length,0);
 });

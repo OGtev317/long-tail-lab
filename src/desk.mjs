@@ -4,7 +4,7 @@ import {isAddress, windowClose} from './market.mjs';
 export const trendPath = '/onchain/networks/solana/trending_pools?duration=24h&page=1';
 const aliases = new Map(Object.entries({btc:'bitcoin', eth:'ethereum', sol:'solana', usdc:'usd-coin'}));
 const usd = n => n.toLocaleString('en-US', {style:'currency', currency:'USD', maximumSignificantDigits:8});
-const guide = 'Try “What is the price of BTC?”, “24h volume of ethereum”, “Trending Solana pools”, or “Busiest hour for pool <Solana pool address>”. Use a CoinGecko coin ID for other assets.';
+const guide = 'Try “What is the price of SOL?”, “24h volume of SOL”, “Trending Solana pools”, or “Busiest hour for pool <Solana pool address>”. Use a CoinGecko coin ID for other assets.';
 
 function missing(message) { return {title:message, sources:[]}; }
 

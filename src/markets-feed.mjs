@@ -1,11 +1,8 @@
 import {pulse} from './desk.mjs';
 
 const groups = new Map([
-  ['coins', ['Top coins', '']],
-  ['movers', ['Biggest moves', '']],
-  ['stablecoins', ['Stablecoins', 'stablecoins']],
-  ['defi', ['DeFi', 'decentralized-finance-defi']],
-  ['assets', ['Tokenized assets', 'tokenized-products']]
+  ['coins', ['Solana ecosystem', 'solana-ecosystem']],
+  ['movers', ['Biggest ecosystem moves', 'solana-ecosystem']]
 ]);
 
 export async function marketView(view, read) {
@@ -13,7 +10,7 @@ export async function marketView(view, read) {
   if (!groups.has(view)) throw RangeError('Unknown market view.');
   const [title, category] = groups.get(view);
   const movers = view === 'movers';
-  const query = new URLSearchParams({vs_currency:'usd',order:'market_cap_desc',per_page:movers?'100':'8',page:'1'});
+  const query = new URLSearchParams({vs_currency:'usd',order:'market_cap_desc',per_page:'100',page:'1'});
   if (category) query.set('category',category);
   const path = '/coins/markets?'+query;
   const data = await read(path);
@@ -24,7 +21,7 @@ export async function marketView(view, read) {
     change:number(r.price_change_percentage_24h,true), volume:number(r.total_volume), cap:number(r.market_cap)
   }));
   if (movers) rows=rows.filter(r=>r.change!==null).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
-  return {title, rows:rows.slice(0,8), detail:movers
-    ? 'Largest absolute 24-hour price changes among the top 100 coins by market cap.'
-    : 'Ranked by market cap. Prices in USD. Change and volume cover the last 24 hours.', sources:[path]};
+  return {title, rows:rows.slice(0,8), eligible:rows.map(row=>row.id), detail:movers
+    ? 'Largest absolute 24-hour price changes among the top 100 Solana ecosystem coins by market cap.'
+    : 'CoinGecko Solana ecosystem category, ranked by market cap. USD prices, change and volume are global aggregates across markets. Change and volume cover the last 24 hours.', sources:[path]};
 }

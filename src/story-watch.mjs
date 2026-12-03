@@ -1,7 +1,7 @@
 import {priceHistory} from './price-history.mjs';
 import {marketNews} from './coverage.mjs';
 
-const views=['coins','movers','stablecoins','defi','assets','pools'];
+const views=['coins','movers','pools'];
 const week=7*86400000;
 const dollarCoins=new Set(['tether','usd-coin','dai','usds','paypal-usd']);
 const metrics={price:'usd',volume:'usd_24h_vol',cap:'usd_market_cap',peg:'usd'};
@@ -55,6 +55,7 @@ export function createWatcher({feed,read,save=async()=>{},now=Date.now,initial={
     const stamp=now(),discover=!state.discovered || stamp-state.discovered>=300000;
     const next={...state,cards:structuredClone(state.cards)};
     if(discover){
+      for(const key of Object.keys(next.cards))if(!views.includes(key))delete next.cards[key];
       const lookups=new Map();
       const news=id=>{
         if(!lookups.has(id))lookups.set(id,marketNews(id,read,stamp));

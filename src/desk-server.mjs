@@ -45,7 +45,7 @@ const watcher=createWatcher({feed:today,read,initial,save:async snapshot=>{
   await rename(temp,stateFile);
 }});
 function tick(){watcher.tick().then(snapshot=>claims.tick(Object.values(snapshot.cards).flatMap(card=>card.stories))).catch(()=>console.error('Story tracker could not complete its local update.'));}
-const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what’s moving",'movers'],["what's moving",'movers'],['what is moving','movers'],['stablecoins','stablecoins'],['defi','defi'],['tokenized assets','assets'],['solana pools','pools'],['trending solana pools','pools']]);
+const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what’s moving",'movers'],["what's moving",'movers'],['what is moving','movers'],['solana pools','pools'],['trending solana pools','pools']]);
 
 createServer(async (req,res) => {
   const send = (code,type,body) => {
@@ -104,6 +104,8 @@ createServer(async (req,res) => {
     const view=chatViews.get(question.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:show me|show) (?:the )?/,''));
     if (view) return send(200,'application/json',JSON.stringify(await today(view)));
     const result = await answer(question,read,Date.now(),url.searchParams.get('coin'));
+    if(result.coin && !(await today('coins')).eligible.includes(result.coin))
+      return send(200,'application/json',JSON.stringify({title:'This desk covers the top 100 assets in CoinGecko’s Solana ecosystem category. Try a listed asset or a Solana pool.',sources:[]}));
     send(200,'application/json',JSON.stringify({...result, retrieved:result.sources.length ? new Date().toISOString() : null}));
   } catch (error) {
     if (error instanceof RangeError) return send(400,'application/json',JSON.stringify({error:error.message}));

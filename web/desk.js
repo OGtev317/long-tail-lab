@@ -100,8 +100,7 @@ async function ask(raw) {
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();ask(byId('question').value);};
 for(const b of document.querySelectorAll('.examples button')) b.onclick=()=>ask(b.textContent);
-const groups=new Map([['coins','Top coins'],['movers','Biggest moves'],['stablecoins','Stablecoins'],
-  ['defi','DeFi'],['assets','Tokenized assets'],['pools','Solana pools']]);
+const groups=new Map([['coins','Solana ecosystem'],['movers','Ecosystem movers'],['pools','Solana pools']]);
 const cards=new Map(), snapshots=new Map(), errors=new Map();
 let view='coins', busy=false;
 const utc=iso=>new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
@@ -208,12 +207,13 @@ function feedArticles(){
   const filter=newsSelect.value;
   const tracked=new Map();
   for(const [key,card] of Object.entries(lastWatch?.cards||{})){
-    if(filter==='all' || key===filter)for(const story of card.stories)tracked.set(story.url,story);
+    if(filter==='all' || key===filter)for(const story of card.stories)if(/\b(?:solana|sol)\b/i.test(story.title))tracked.set(story.url,story);
   }
   const ids=filter==='pools'?['solana']:(snapshots.get(filter)?.rows||[]).map(r=>r.id);
   const stories=new Map(tracked);
   for(const story of wire.stories){
-    if(filter==='all' || tracked.has(story.url) || story.tags.some(id=>ids.includes(id))){
+    const solana=/\b(?:solana|sol)\b/i.test(story.title);
+    if(solana && (filter==='all' || tracked.has(story.url) || story.tags.some(id=>ids.includes(id)))){
       stories.set(story.url,{...tracked.get(story.url),...story});
     }
   }
@@ -343,7 +343,7 @@ let latestQuoteTime='';
 function showQuotes(data){
   if(latestQuoteTime && data.retrieved<latestQuoteTime)return;
   latestQuoteTime=data.retrieved;
-  byId('quote-time').textContent='Retrieved '+utc(data.retrieved)+' · checks every minute';
+  byId('quote-time').textContent='Global prices · retrieved '+utc(data.retrieved)+' · checks every minute';
   const quotes=byId('quotes');
   if(quotes.contains(document.activeElement))return;
   quotes.replaceChildren();
