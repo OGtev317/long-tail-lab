@@ -1,23 +1,27 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {provider} from './market.mjs';
-import {answer, pulse} from './desk.mjs';
+import {answer} from './desk.mjs';
+import {marketView} from './markets-feed.mjs';
 
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
 const assets = new Map([['/',['index.html','text/html']],['/desk.js',['desk.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
-let feed;
-function today() {
+const feeds = new Map();
+function today(view) {
+  const feed=feeds.get(view);
   if (feed && Date.now() < feed.expires) return feed.promise;
-  const entry = {expires: Date.now()+60_000};
-  entry.promise = pulse(read).then(data => ({...data, retrieved:new Date().toISOString()})).catch(error => {
-    if (feed===entry) feed=undefined;
+  const entry = {expires:Date.now()+60_000};
+  entry.promise=marketView(view,read).then(data=>({...data,retrieved:new Date().toISOString()})).catch(error=>{
+    if (feeds.get(view)===entry) feeds.delete(view);
     throw error;
   });
-  feed=entry;
+  feeds.set(view,entry);
   return entry.promise;
 }
+
+const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what’s moving",'movers'],["what's moving",'movers'],['what is moving','movers'],['stablecoins','stablecoins'],['defi','defi'],['tokenized assets','assets'],['solana pools','pools'],['trending solana pools','pools']]);
 
 createServer(async (req,res) => {
   const send = (code,type,body) => {
@@ -33,11 +37,15 @@ createServer(async (req,res) => {
     if (asset) return send(200,asset[1],await readFile(new URL('../web/'+asset[0],import.meta.url)));
     if (req.headers['x-pool-brief'] !== 'desk' || (req.headers.origin && req.headers.origin !== origin))
       return send(403,'text/plain','Open the local dashboard.');
-    if (url.pathname === '/api/today') return send(200,'application/json',JSON.stringify(await today()));
+    if (url.pathname === '/api/today') return send(200,'application/json',JSON.stringify(await today(url.searchParams.get('view') ?? 'pools')));
     if (url.pathname !== '/api/ask') return send(404,'text/plain','Unknown route.');
-    const result = await answer(url.searchParams.get('q'),read);
+    const question=url.searchParams.get('q') || '';
+    const view=chatViews.get(question.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:show me|show) (?:the )?/,''));
+    if (view) return send(200,'application/json',JSON.stringify(await today(view)));
+    const result = await answer(question,read,Date.now(),url.searchParams.get('coin'));
     send(200,'application/json',JSON.stringify({...result, retrieved:result.sources.length ? new Date().toISOString() : null}));
   } catch (error) {
+    if (error instanceof RangeError) return send(400,'application/json',JSON.stringify({error:'Unknown market view.'}));
     const detail = error.message.startsWith('CoinGecko ') ? error.message : 'The request could not be completed.';
     send(502,'application/json',JSON.stringify({error:detail}));
   }

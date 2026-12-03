@@ -46,3 +46,14 @@ test('discovery preserves trending order, rejects foreign IDs and leaves missing
   const data=await pulse(async path=>{assert.equal(path,trendPath);return {data:[{...item,id:'eth_'+sampleMint},item,item]};});
   assert.equal(data.pools.length,1);assert.equal(data.pools[0].volume,null);
 });
+
+test('Vision resolves a follow-up against the last coin and rejects arbitrary context',async()=>{
+  const read=async path=>{
+    assert.match(path,/ids=bitcoin&/);
+    return {bitcoin:{usd:100,usd_24h_vol:200,last_updated_at:start}};
+  };
+  const first=await answer('What is the price of BTC?',read,now);
+  const next=await answer('What about its volume?',read,now,first.coin);
+  assert.match(next.title,/bitcoin 24h volume is \$200/);
+  assert.deepEqual((await answer('And its volume?',noRead,now,'x&ids=y')).sources,[]);
+});

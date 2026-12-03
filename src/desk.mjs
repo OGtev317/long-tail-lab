@@ -43,7 +43,7 @@ export function dailyVolume(rows, start, end) {
   return {hours,total,peak,peaks:hours.filter(([,v]) => v === peak).map(([t]) => t), share:peak/total*100};
 }
 
-export async function answer(question, read, now = Date.now()) {
+export async function answer(question, read, now = Date.now(), previousCoin = null) {
   if (typeof question !== 'string' || question.length > 220) return missing(guide);
   const q = question.trim().replace(/[?.!]+$/, '').trim();
   if (/^(?:(?:show me|show|what are) (?:the )?)?trending (?:pools on solana|solana pools)(?: today)?$/i.test(q)) return pulse(read);
@@ -61,7 +61,12 @@ export async function answer(question, read, now = Date.now()) {
     return {title:times+' UTC accounted for '+stats.share.toFixed(1)+'%'+(stats.peaks.length>1?' each':'')+' of this pool’s volume '+period+'.',
       detail:detail+' '+usd(stats.peak)+' in each peak hour out of '+usd(stats.total)+'.',hours:stats.hours,sources:[path]};
   }
-  const text = q.toLowerCase().replace(/^(?:what is|what's|show me|give me) (?:the )?/, '').replace(/\s+(?:right now|now)$/, '');
+  let text = q.toLowerCase().replace(/^(?:what is|what's|show me|give me) (?:the )?/, '').replace(/\s+(?:right now|now)$/, '');
+  const followup=text.match(/^(?:(?:what about|and) )?(?:its |the )?(price|volume|24h volume|change|24h change)$/);
+  if (followup && previousCoin && /^[a-z0-9][a-z0-9-]{0,90}$/.test(previousCoin)) {
+    const kind=followup[1].replace(/^(volume|change)$/,'24h $1');
+    text=kind+' of '+previousCoin;
+  }
   const metric = '(price|24h volume|24h change)';
   const id = '([a-z0-9][a-z0-9-]{0,90})';
   const forward = text.match(new RegExp('^'+metric+' (?:of |for )?'+id+'$'));
@@ -76,6 +81,6 @@ export async function answer(question, read, now = Date.now()) {
   const stamp = result?.last_updated_at;
   if (!Number.isFinite(value) || (kind !== '24h change' && value < 0) || !Number.isSafeInteger(stamp) || stamp <= 0 || stamp > now/1000+300)
     return {title:'No verified '+kind+' observation for CoinGecko ID “'+coin+'”.',sources:[path]};
-  return {title:coin+' '+kind+' is '+(kind==='24h change'?value.toFixed(2)+'%':usd(value))+'.',
+  return {coin,title:coin+' '+kind+' is '+(kind==='24h change'?value.toFixed(2)+'%':usd(value))+'.',
     detail:'CoinGecko aggregate across markets · provider observation '+new Date(stamp*1000).toISOString()+'.'+(now/1000-stamp>900?' This observation is over 15 minutes old.':''),sources:[path]};
 }
