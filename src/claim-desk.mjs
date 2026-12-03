@@ -1,5 +1,6 @@
 import {mkdir,readFile,readdir,rename,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {pulseData} from '../web/pulse-data.js';
 import {checkClaim,claimId,windows} from './claim-check.mjs';
 
 const minute=60000, week=7*24*60*minute;
@@ -62,7 +63,8 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
       const versions=[...entry.versions];
       // A temporary upstream failure cannot retract an already published observation.
       if(!(failed && complete(prior?.result.status)) &&
-         JSON.stringify(prior?.result)!==JSON.stringify(record.result)) versions.push(record);
+         (JSON.stringify(prior?.result)!==JSON.stringify(record.result) ||
+          JSON.stringify(prior && pulseData(prior))!==JSON.stringify(pulseData(record)))) versions.push(record);
       const delay=complete(record.result.status)?360*minute:15*minute;
       await store(id,{...entry,versions,next:now+delay,retrying:failed});
     }

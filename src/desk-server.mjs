@@ -12,7 +12,7 @@ import {marketView} from './markets-feed.mjs';
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
-const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
+const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
 const feeds = new Map();
 
 function today(view) {

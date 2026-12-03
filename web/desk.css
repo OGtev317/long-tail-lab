@@ -105,3 +105,11 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .claim-volume{display:grid;grid-template-columns:3.5em minmax(3em,1fr) auto;align-items:center;gap:.6em;margin:.4em 0}
 .claim-volume meter{width:100%;height:1.15em}
 .claim-volume strong{font-variant-numeric:tabular-nums;font-size:.95rem}
+
+.pulse{margin:1.5rem 0;padding:1rem 0;color:#183e3b;font-variant-numeric:tabular-nums}
+.pulse>svg{display:block;background:#f5f8f5;border-radius:.5rem}
+.pulse svg a{cursor:pointer}
+.pulse svg a:focus-visible>*:last-child{stroke:#172929;stroke-width:3}
+.pulse-readout{background:#eef3ed;padding:.55rem .8rem;min-height:2.6em}
+.pulse details:target{border-left:.2rem solid #24686c;padding-left:.65rem}
+.pulse details p{margin-bottom:.35rem}

@@ -127,3 +127,52 @@ test('selection rejects lookalike pairs and accepts inverted metadata only for t
   chart.meta.base.address=sampleMint;
   assert.equal(replay(inputs).status,'insufficient');
 });
+
+test('pulse uses measured hours and one USD price source, with gaps for zero trades or inconsistent prices', async()=>{
+  const {pulseData}=await import('../web/pulse-data.js');
+  const record=await checkClaim(story,read,later);
+  const rows=record.inputs.charts[0].data.data.attributes.ohlcv_list;
+  const set=(row,[o,h,l,c,v])=>{row.splice(1,5,o,h,l,c,v);};
+  set(rows[0],[10,15,8,12,100]);
+  set(rows[1],[10,9,8,12,100]);
+  set(rows[2],[10,15,8,12,0]);
+  record.result=replay(record.inputs);
+  const pulse=pulseData(record);
+  assert.equal(pulse.hours.length,6);
+  assert.ok(pulse.hours.every(h=>h.time!==noon/1000));
+  assert.deepEqual(pulse.hours[0].price,{low:8,high:15,close:12});
+  assert.equal(pulse.hours[1].price,null);
+  assert.equal(pulse.hours[2].price,null);
+  assert.equal(pulse.peak,220);
+  assert.equal(pulse.hours.filter(h=>h.total===pulse.peak).length,3);
+  const meta=record.inputs.charts[0].data.meta;
+  [meta.base,meta.quote]=[meta.quote,meta.base];
+  assert.equal(pulseData(record).priceIndex,-1);
+  assert.equal(pulseData(record).hours[0].total,200);
+  assert.equal(pulseData({...record,result:{...record.result,status:'insufficient'}}),null);
+});
+
+test('a provider revision to a plotted close keeps the original evidence and publishes a new edition',async t=>{
+  const {createClaimDesk}=await import('../src/claim-desk.mjs');
+  const {mkdtemp,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {pulseData}=await import('../web/pulse-data.js');
+  const directory=await mkdtemp(join(tmpdir(),'vision-price-edition-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  let now=later(),close=1;
+  const desk=await createClaimDesk({directory,clock:()=>now,read:async path=>{
+    const data=await read(path);
+    if(path.includes('token=base')){
+      const row=data.data.attributes.ohlcv_list[0];
+      row[2]=2;row[4]=close;
+    }
+    return data;
+  }});
+  const id=claimId(story);
+  await desk.tick([story]);now+=6*3600000;close=1.25;await desk.tick([]);
+  assert.equal(desk.summary(id).version,2);
+  assert.deepEqual(desk.lookup(id,'1').result,desk.lookup(id,'2').result);
+  assert.equal(pulseData(desk.lookup(id,'1')).hours[0].price.close,1);
+  assert.equal(pulseData(desk.lookup(id,'2')).hours[0].price.close,1.25);
+});

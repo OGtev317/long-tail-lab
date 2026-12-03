@@ -1,3 +1,4 @@
+import {pulseChart} from './pulse.js';
 const report = document.getElementById('claim-report');
 const status = document.getElementById('claim-status');
 const usd = n => n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
@@ -34,7 +35,10 @@ function show({inputs,result,edition,latest,retrying,next,correction}) {
     }
   }
   report.append(node('h2',finding),node('p','This measures trading around publication. The figures alone cannot establish why traders acted or verify other claims in the article.'),
-    node('h3','Comparison windows'));
+  );
+  const chart=pulseChart({inputs,result,edition},location.origin+'/claim?id='+id+'&v='+edition);
+  if(chart) report.append(chart);
+  report.append(node('h3','Comparison windows'));
   for (const [label,start,end] of [['Before',window.beforeStart,window.beforeEnd],['After',window.afterStart,window.afterEnd]]) {
     report.append(node('p',label+' · '+utc(start*1000)+' to '+utc(end*1000)));
   }
@@ -81,7 +85,14 @@ function show({inputs,result,edition,latest,retrying,next,correction}) {
   const charset = document.createElement('meta');charset.setAttribute('charset','utf-8');
   head.append(charset,node('title',document.querySelector('h1').textContent),node('style','body{font:16px/1.55 system-ui;max-width:50em;margin:2em auto;padding:1em}code{overflow-wrap:anywhere}article>a,small{display:block}'));
   const body = document.createElement('body');
-  body.append(document.querySelector('article').cloneNode(true));copy.append(head,body);
+  const archived=document.querySelector('article').cloneNode(true);
+  for(const link of archived.querySelectorAll('.pulse details a[href*="#pulse-"]')){
+    link.href=link.hash;
+    link.textContent='Evidence in this snapshot';
+  }
+  for(const detail of archived.querySelectorAll('.pulse details')) detail.open=true;
+  archived.querySelector('.pulse-readout')?.remove();
+  body.append(archived);copy.append(head,body);
   const links = document.createElement('p');
   links.append(download('vision-claim.html','text/html;charset=utf-8','<!doctype html>'+copy.outerHTML),' · ',
     download('vision-evidence.json','application/json',JSON.stringify(record,null,2)));
@@ -99,6 +110,7 @@ function show({inputs,result,edition,latest,retrying,next,correction}) {
 const params=new URLSearchParams(location.search);
 const id=encodeURIComponent(params.get('id') || '');
 const version=params.get('v');
+let displayed='';
 const path='/api/claim?id='+id+(version===null?'':'&v='+encodeURIComponent(version));
 async function load(){
   try {
@@ -106,7 +118,16 @@ async function load(){
     const data=await response.json();
     if(!response.ok) throw Error(data.error || 'Claim check unavailable.');
     if(data.queued) status.textContent='Queued for the next scheduled check.';
-    else show(data);
+    else {
+      const identity=JSON.stringify([data.edition,data.latest,data.retrying,data.next]);
+      if(displayed!==identity){
+        show(data);displayed=identity;
+        if(location.hash.startsWith('#pulse-')){
+          const item=document.getElementById(location.hash.slice(1));
+          if(item){item.open=true;item.scrollIntoView();}
+        }
+      }
+    }
   }catch(error){status.textContent=error.message;}
   if(version===null) setTimeout(load,60000);
 }

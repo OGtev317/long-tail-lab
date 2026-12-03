@@ -71,3 +71,9 @@ node src/replay-claim.mjs ~/Downloads/vision-evidence.json
 ```
 
 Exit code 0 means the saved inputs reproduce the saved result. An independently authenticated source would be required to establish that those inputs came from CoinGecko. The label for a completed check is **Reproducible from CoinGecko data**.
+
+### Read the Market pulse chart
+
+Open **Check this claim** on a published volume finding. Its Market pulse uses the frozen edition’s hourly candles. Points show the USD close at the end of each interval for one identified pool; shading spans that hour’s reported low and high. Price marks require an unambiguous SOL orientation, a valid price range and positive volume. Stacked segments show reported USD turnover by pool. A triangle marks the article’s publication time. Rings identify the highest combined volume among the included hours, including ties. The publication hour is omitted when it straddles the window boundary.
+
+Hover, focus or select a mark to inspect its dated source. Each evidence row links to that part of the numbered local edition. Exported HTML preserves the chart and the source rows for offline reading. Rechecks issue a new edition if plotted prices or measured volumes change. These candles support observations about trading; executable order-book depth, trader identity, motive and cryptographic attestation require separate evidence. [CoinGecko pool OHLCV specification](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
