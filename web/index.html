@@ -8,23 +8,24 @@
 <header><b>Pool Brief</b><a href="#markets">Live markets</a></header>
 <div class="quote-feed" aria-label="Latest coin prices"><div class="quote-title"><button id="top-coins">Solana ecosystem</button><small id="quote-time">Loading prices…</small><button id="ticker-pause" type="button" aria-pressed="false">Pause ticker</button></div><div id="quotes"></div></div>
 <section id="markets" aria-labelledby="market-title"><div class="section-title"><h2 id="market-title">Solana markets</h2><button id="refresh">Refresh</button></div>
-<nav class="desk-views" aria-label="Market desk view"><button id="show-data" aria-controls="data-view" aria-pressed="true">Market data</button><button id="show-news" aria-controls="news-view" aria-pressed="false">News</button></nav>
+
 <div id="data-view">
 <div class="market-hero">
 <article class="sol-overview"><div class="overview-heading"><div><small>SOL / USD · GLOBAL PRICE</small><h1 id="sol-price">—</h1><p id="sol-change">Loading price…</p></div><div class="sol-period" role="group" aria-label="SOL price timeframe"><button data-sol-days="1">24 hours</button><button data-sol-days="7" aria-pressed="true">7 days</button></div></div><div id="sol-chart" aria-live="polite">Loading price history…</div></article>
-<aside class="market-side"><h3>Solana ecosystem</h3><p>Global market data for assets in CoinGecko’s Solana ecosystem category.</p><div id="market-cards" aria-label="Market snapshots"></div></aside>
-</div>
-<article id="volume-finding" hidden></article>
-
-<h3 class="market-overview-title">Solana ecosystem assets</h3>
-<div id="market-detail"><h3 id="detail-title">Solana ecosystem</h3><p id="status" role="status"></p><div id="feed"></div></div></div>
-<section id="news-view" aria-labelledby="news-heading" hidden>
+<section id="news-view" aria-labelledby="news-heading">
 <div class="wire-top"><h3 id="news-heading">Live news</h3><label>Market <select id="news-category"><option value="all">All markets</option></select></label></div>
 <p id="wire-status" role="status">Connecting to CoinGecko…</p>
 <button id="wire-new" hidden></button>
 <div id="news-body"></div>
 <button id="wire-more" hidden>Show older stories</button>
-</section></section>
+</section>
+</div>
+<aside class="market-side"><h3>Solana ecosystem</h3><p>Global market data for assets in CoinGecko’s Solana ecosystem category.</p><div id="market-cards" aria-label="Market snapshots"></div></aside>
+<article id="volume-finding" hidden></article>
+
+<h3 class="market-overview-title">Solana ecosystem assets</h3>
+<div id="market-detail"><h3 id="detail-title">Solana ecosystem</h3><p id="status" role="status"></p><div id="feed"></div></div></div>
+</section>
 <section class="chat" aria-labelledby="chat-title">
 <div class="identity"><span class="lens" aria-hidden="true"></span><h1 id="chat-title">Vision</h1></div>
 <p class="intro">What would you like to know about crypto today?</p>

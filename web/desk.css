@@ -197,3 +197,11 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .market-home .timeline canvas{background:#111c16;box-shadow:none}
 @media(max-width:50rem){.market-home .market-hero{grid-template-columns:1fr}.market-home #market-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:33rem){.market-home .sol-overview,.market-home .market-side{padding:1rem}.market-home #market-cards{grid-template-columns:1fr}}
+.market-home #news-view{margin:0;max-width:none;min-width:0;padding:1.4rem;border:1px solid var(--line);border-radius:.75rem;background:#16211b}
+.market-home #news-body{max-height:25rem;overflow-y:auto;padding:.2rem 0}
+.market-home #news-view .wire-top h3{font-size:1.1rem}
+.market-home #news-view .wire-top label{font-size:.8rem;color:var(--muted)}
+.market-home #news-view .wire-row summary strong{font-size:1rem;line-height:1.3}
+.market-home .market-side{margin:1rem 0}
+.market-home .market-side #market-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:33rem){.market-home #news-view{padding:1rem}.market-home .market-side #market-cards{grid-template-columns:1fr}}
