@@ -1,8 +1,32 @@
-# Pool Brief · Long Tail Lab
+# Vision · follow-through for Solana news
 
-Pool Brief is a research tool for people writing about Solana markets. It answers a question a writer can check before publishing a headline: did the same token move by a similar amount in two pools? Enter a mint to generate a shareable HTML brief and a JSON record of the observations behind each figure.
+Headlines fade. Vision comes back with the data. Vision is an agent that follows Solana stories from CoinGecko's news feed. For each story it commits to one measurable question: did SOL/USDC trading react, and was that unusual for the time of day? It schedules the check, comes back once those hours have closed, and publishes an update you can inspect down to the individual swaps. Every figure comes from saved CoinGecko responses and replays offline.
 
-Built for the **Analytics, Data & Media** track of the December 2026 CoinGecko Long Tail hackathon. The offline example is runnable now. The six-hour price comparison still needs verification on live quote-side pools.
+Built for the **AI Agents** track of the December 2026 CoinGecko Long Tail hackathon. The repository started on December 2, 2026, and everything in it was built during the hackathon.
+
+## How Vision follows a story
+
+1. **Discover.** Every five minutes, Vision reads CoinGecko's news for the assets it tracks. A story tagged SOL or USDC whose headline names the asset becomes a follow-up.
+2. **Commit.** Vision first saves a plan to disk, with a log entry. The plan covers the three UTC hours before publication and the three after, leaving out the publication hour itself, and records when the check is due.
+3. **Check.** Once those hours have closed, Vision takes the two highest-reserve SOL/USDC pools and fetches their hourly candles for those hours and the same hours on each of the previous seven days. It computes the change and where it falls in that usual range. A missing or repeated hour withholds the figure, and Vision tries again 15 minutes later.
+4. **Return.** Vision rechecks every six hours for seven days. A changed observation becomes a new numbered edition, and earlier editions are kept.
+5. **Log.** Vision records when each check was due and when it ran, including a late run after a restart. The home page totals these, and each follow-up lists its own.
+
+## Replay a real follow-up without a key
+
+```sh
+node src/replay-claim.mjs examples/2026-12-02-solana-app-revenue.json
+```
+
+This reproduces a real result offline from CoinGecko's saved responses. The story is "Solana tops blockchain app revenue…" (2026-12-02):
+- SOL/USDC volume rose from $6.49M in the three hours before to $12.77M in the three hours after;
+- the same hours on the previous seven days ranged from $3.88M to $28.08M, so the rise was within the usual range.
+
+See [examples/](examples/README.md). The three-minute walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## Pool Brief, the command-line comparison
+
+Pool Brief, the repository's first tool, answers a question a writer can check before publishing a headline: did the same token move by a similar amount in two pools? Enter a mint to generate a shareable HTML brief and a JSON record of the observations behind each figure. The six-hour price comparison still needs verification on live pools where the token is on the quote side.
 
 ## Open the live market desk
 
