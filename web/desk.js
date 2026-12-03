@@ -320,6 +320,22 @@ async function readStories(){
       feature.replaceChildren(el('h3','Trading volume '+direction+' across two SOL/USDC pools'),
         el('p',f.articleTime?'Article published '+storyTime(f.articleTime):'Compared around publication.'),labels,link);
     }
+    const followed=byId('follow-cards'),seen=new Set(),items=[];
+    for(const card of Object.values(watch.cards))for(const story of card.stories){
+      if(story.claim && !seen.has(story.claim.id)){seen.add(story.claim.id);items.push(story);}
+    }
+    items.sort((a,b)=>b.time-a.time);
+    followed.replaceChildren();
+    for(const story of items.slice(0,3)){
+      const card=el('article');card.className='follow-card';
+      card.append(el('small',story.publisher+' · '+storyTime(story.time)),el('h3',story.title));
+      const question=el('p','How did SOL/USDC volume change around publication?');question.className='follow-question';
+      const state=story.claim.status==='pending'?'Waiting until '+storyTime(story.claim.next):
+        story.claim.status==='queued'?'Queued for checking':story.claim.status==='insufficient'?'Insufficient coverage':'Update available';
+      const link=el('a','View follow-up');link.href='/claim?id='+encodeURIComponent(story.claim.id);
+      card.append(question,el('small',state),link);followed.append(card);
+    }
+    if(!items.length)followed.append(el('p','No eligible SOL or USDC stories are being followed yet.'));
     lastWatch=watch;newsFailed=false;
     renderNews();
   }catch{

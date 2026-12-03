@@ -205,3 +205,44 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .market-home .market-side{margin:1rem 0}
 .market-home .market-side #market-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:33rem){.market-home #news-view{padding:1rem}.market-home .market-side #market-cards{grid-template-columns:1fr}}
+
+/* Story-first presentation inspired by the supplied reference. */
+.market-home{--ink:#112139;--muted:#526784;--line:#c9d4e2;--paper:#e6edf5;--pine:#112139;background:var(--paper);color:var(--ink)}
+.market-home main{max-width:73rem}
+.market-home header{padding:1rem 0;border-color:var(--line)}
+.market-home header b{font:700 1.8rem Georgia,serif;color:#112139}
+.primary-nav{background:#f7f9fc;border:1px solid var(--line);border-radius:2rem;padding:.3rem;gap:.15rem}
+.primary-nav a{text-decoration:none;color:#344b66;padding:.45rem .8rem;border-radius:2rem;font-size:.86rem;font-weight:650}
+.primary-nav a:hover,.primary-nav a:focus-visible{background:#112139;color:white}
+.follow-intro{padding:clamp(2.3rem,6vw,4.5rem) 0 2rem;max-width:60rem}
+.follow-intro small{color:#fa4e1b;letter-spacing:.18em;font-family:monospace;font-weight:700}
+.market-home .follow-intro h1{font:700 clamp(2.6rem,6.5vw,5rem)/1.02 Georgia,serif;letter-spacing:-.045em;margin:.8rem 0}
+.follow-intro h1 em{color:#ff541f;font-style:normal}
+.follow-intro p{max-width:39rem;color:#526784;font-size:1.05rem}
+.follow-title{display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap;margin:0 0 1rem}
+.market-home .follow-title h2{font:700 2rem Georgia,serif}
+#follow-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.market-home #follow-cards .follow-card{display:flex;flex-direction:column;gap:.65rem;padding:1.35rem;background:#f9fbfd;border:1px solid var(--line);border-radius:1rem;min-width:0}
+.market-home .follow-card h3{font:700 1.3rem/1.2 Georgia,serif;letter-spacing:-.02em;margin:0}
+.follow-card small{color:#526784;font-size:.8rem}
+.follow-question{color:#526784;border-left:3px solid #ff541f;padding-left:.7rem;margin:0}
+.follow-card a{margin-top:auto;padding:.65rem;text-align:center;text-decoration:none;border-radius:.7rem;background:#ff541f;color:white;font-weight:700}
+.follow-card a:hover{background:#cc3910}
+.market-home .quote-feed{background:#122139;color:white;border:0;margin-top:2rem}
+.market-home .quote-feed button{background:#1e3048;color:white;border-color:#475b72}
+.market-home #top-coins{color:white}
+.market-home #markets{margin-top:2rem}
+.market-home article,.market-home .market-side,.market-home #news-view{background:#f9fbfd;color:#112139}
+.market-home .market-card,.market-home .market-card:has([aria-pressed=true]){background:#f0f4f9;border-color:#c9d4e2}
+.market-home .market-card h3 button,.market-home .wire-row summary strong{color:#112139}
+.market-home button,.market-home select{background:#f9fbfd;color:#112139;border-color:#bdcbdc}
+.market-home button:hover{border-color:#ff541f}
+.market-home .story-price{background:#f0f4f9}
+.market-home #volume-finding{background:#fff4ec;border-color:#ff541f}
+.market-home .gain{color:#13734c}.market-home .loss{color:#a22e28}
+.market-home .chat{background:#112139;color:#fff;border:0}
+.market-home .chat .composer button{background:#ff541f;color:white}
+.market-home .turn{color:#112139}.market-home .turn.user{color:white}
+.market-home .story-observation,.market-home .wire-row{border-color:#c9d4e2}
+@media(max-width:50rem){#follow-cards{grid-template-columns:1fr 1fr}}
+@media(max-width:38rem){#follow-cards{grid-template-columns:1fr}.primary-nav a{padding:.4rem .55rem;font-size:.75rem}.market-home header b{font-size:1.45rem}}
