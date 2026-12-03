@@ -146,3 +146,8 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .swap-list li a,.swap-list li button{display:inline-block;margin:.35rem .65rem .25rem 0}
 .story-price{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:.7rem;background:#f8fbf8}
 .story-price>p{margin:.35rem 0;color:var(--muted);font-size:.88rem}
+
+.quote-feed{margin:1rem 0 0}
+.quote-title #top-coins{padding:.1rem 0;border:0;background:none;color:#f6fcff;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
+#quotes{display:flex;overflow-x:auto;gap:.55rem;scrollbar-width:thin;padding-bottom:.2rem}
+#quotes button{flex:1 0 7rem}

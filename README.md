@@ -42,7 +42,7 @@ Before submission: verify real responses for multiple mints, choose a real case 
 
 ## Explore the charts
 
-The **Latest prices** feed checks CoinGecko every minute while visible. Selecting a quote opens a price question in Vision. Market cards refresh every five minutes. Price ribbons and hourly volume columns use a fixed depth in 3D mode. Switch to **Flat** to view the same underlying observations.
+The **Top coins** strip at the top checks CoinGecko every minute while visible. Select its title to open the full top-coins table. Selecting a quote opens a price question in Vision. Market cards refresh every five minutes. Price ribbons and hourly volume columns use a fixed depth in 3D mode. Switch to **Flat** to view the same underlying observations.
 
 In **News**, open a tracked article to see its matched asset's available price samples within 12 hours before and after publication. The article time and chart times are in UTC. The line connects samples that are no more than three hours apart. Vision displays a message when nearby history is unavailable. The chart provides market context for the article. [CoinGecko historical prices](https://docs.coingecko.com/reference/coins-id-market-chart)
 

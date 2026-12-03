@@ -121,7 +121,9 @@ function selectMarket(key){
   byId('detail-title').focus({preventScroll:true});byId('market-detail').scrollIntoView({block:'start'});
 }
 function renderCard(key){
-  const {body,time}=cards.get(key), data=snapshots.get(key);
+  const card=cards.get(key);
+  if(!card)return;
+  const {body,time}=card, data=snapshots.get(key);
   body.replaceChildren();
   const error=errors.get(key);
   time.textContent=data&&error?'Last retrieved '+storyTime(data.retrieved):'';
@@ -147,6 +149,7 @@ function renderCard(key){
   }
 }
 for(const [key,title] of groups){
+  if(key==='coins')continue;
   const article=el('article'),button=el('button',title),body=el('div'),time=el('small');
   article.className='market-card';article.dataset.market=key;button.setAttribute('aria-pressed',String(key===view));
   button.setAttribute('aria-controls','market-detail');button.onclick=()=>selectMarket(key);
@@ -300,6 +303,7 @@ function setDeskView(news){
 }
 byId('show-news').onclick=()=>setDeskView(true);
 byId('show-data').onclick=()=>setDeskView(false);
+byId('top-coins').onclick=()=>{setDeskView(false);selectMarket('coins');};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnectWire();else connectWire();});
 setDeskView(new URLSearchParams(location.search).get('view')==='news');
 let storyRequest=false;
