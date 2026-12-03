@@ -340,7 +340,29 @@ async function readStories(){
 }
 byId('detail-title').tabIndex=-1;
 let latestQuoteTime='';
+let solPeriod='7', solRequest=0;
+async function showSolChart(){
+  const version=++solRequest, target=byId('sol-chart');
+  for(const button of document.querySelectorAll('[data-sol-days]'))button.setAttribute('aria-pressed',String(button.dataset.solDays===solPeriod));
+  target.textContent='Loading price history…';
+  try{
+    const data=await request('/api/history?'+new URLSearchParams({coin:'solana',days:solPeriod}));
+    if(version!==solRequest)return;
+    target.replaceChildren(timeline(data.points,{gapMs:solPeriod==='1'?15*60000:3*3600000}));
+  }catch{
+    if(version===solRequest)target.textContent='Price history unavailable. Try another timeframe.';
+  }
+}
+for(const button of document.querySelectorAll('[data-sol-days]'))button.onclick=()=>{solPeriod=button.dataset.solDays;showSolChart();};
+showSolChart();
 function showQuotes(data){
+  const sol=data.rows.find(row=>row.id==='solana');
+  if(sol){
+    byId('sol-price').textContent=money(sol.price);
+    const change=byId('sol-change');
+    change.textContent=Number.isFinite(sol.change)?(sol.change>0?'+':'')+sol.change.toFixed(2)+'% · last 24 hours':'24-hour change unavailable';
+    change.className=sol.change>0?'gain':sol.change<0?'loss':'';
+  }
   if(latestQuoteTime && data.retrieved<latestQuoteTime)return;
   latestQuoteTime=data.retrieved;
   byId('quote-time').textContent='Global prices · retrieved '+utc(data.retrieved)+' · checks every minute';
