@@ -2,7 +2,15 @@
 
 Pool Brief is a research tool for people writing about Solana markets. It answers a question a writer can check before publishing a headline: did the same token move by a similar amount in two pools? Enter a mint to generate a shareable HTML brief and a JSON record of the observations behind each figure.
 
-Built for the **Analytics, Data & Media** track of the December 2026 CoinGecko Long Tail hackathon. The offline example is runnable now. Live provider verification is pending.
+Built for the **Analytics, Data & Media** track of the December 2026 CoinGecko Long Tail hackathon. The offline example is runnable now. The six-hour price comparison still needs verification on live quote-side pools.
+
+## Open the live market desk
+
+With Node 22.9+ and your CoinGecko Pro/Analyst key in the local `.env` (see `.env.example`), run `npm start` and open <http://127.0.0.1:4367>. The server binds to loopback and keeps the key server-side.
+
+**Ask the market desk** routes supported questions to read-only CoinGecko tools using a deterministic parser. Try `What is the price of BTC?`, `24h volume of ethereum`, `SOL 24h change` or `Trending Solana pools`. For another coin, enter its CoinGecko ID. Prices and 24-hour changes and volumes use CoinGecko's aggregate across markets. Unknown IDs and unsupported questions get an explicit response. [CoinGecko price API](https://docs.coingecko.com/reference/simple-price)
+
+**Today on Solana** loads up to six pools in CoinGecko trending order and refreshes every five minutes while the tab is visible. The server reuses the discovery response for up to one minute. Select a pool to find the hour that accounted for the largest share of its USD volume since midnight UTC or over the last 24 completed hours. The report shows ties and the underlying volumes. Missing hours or a zero total withhold the percentage. Before 01:00 UTC the calendar-day view has no completed hour. Results refer to the selected pool. The source panel lists the actual requests and retrieval time. [Trending pools](https://docs.coingecko.com/reference/trending-pools-network) · [Pool candles](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
 
 ## Run the offline example
 
@@ -10,13 +18,13 @@ Use Node.js 22.9 or later. Run `npm test`, then `npm run demo`. Open the printed
 
 ## How CoinGecko API is used
 
-For a live run, create a local `.env` from `.env.example` if needed and set `COINGECKO_API_KEY` there using your project’s Pro/Analyst key. Only the live command contacts CoinGecko. Run `npm run live -- <SOLANA_MINT_ADDRESS>`. It calls the fixed CoinGecko Pro API host from Node. Each successful two-pool run uses three GET requests. The static HTML and JSON contain public observations and source paths. Rates, errors or missing credentials never cause substitution of demo figures. Reports are unique snapshots under the ignored `out/` directory.
+For a live run, create a local `.env` from `.env.example` if needed and set `COINGECKO_API_KEY` there using your project’s Pro/Analyst key. The live CLI and market desk contact CoinGecko. Run `npm run live -- <SOLANA_MINT_ADDRESS>`. It calls the fixed CoinGecko Pro API host from Node. Each successful two-pool run uses three GET requests. The static HTML and JSON contain public observations and source paths. Rates, errors or missing credentials never cause substitution of demo figures. Reports are unique snapshots under the ignored `out/` directory.
 
 The first page of [top pools by token](https://docs.coingecko.com/reference/top-pools-contract-address) supplies pool addresses, base/quote relationships and reported reserves. The tool selects up to two pools with the highest positive reserves among those returned. It fetches [hourly candles](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) for the selected mint in USD. It checks the token address in each chart's metadata. The public live report credits CoinGecko API.
 
 ## How Solana is used
 
-All provider calls use the `solana` network. Selection uses the token's 32-byte mint address, including when it is the quote side of a pool. Each evidence record carries the mint and pool addresses. All market observations come through CoinGecko. The app uses no wallet, funds, signatures or direct RPC.
+All pool discovery and pool candle requests use the `solana` network. The desk also supports coin-level aggregate queries through the separate simple price endpoint. Selection uses the token's 32-byte mint address, including when it is the quote side of a pool. Each evidence record carries the mint and pool addresses. All market observations come through CoinGecko. The app uses no wallet, funds, signatures or direct RPC.
 
 ## Reading a result
 

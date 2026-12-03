@@ -9,6 +9,7 @@
   "scripts": {
     "demo": "node src/run.mjs demo",
     "live": "node --env-file-if-exists=.env src/run.mjs live",
-    "test": "node --test"
+    "test": "node --test",
+    "start": "node --env-file-if-exists=.env src/desk-server.mjs"
   }
 }
