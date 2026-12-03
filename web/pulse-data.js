@@ -4,7 +4,7 @@ const sol = 'So11111111111111111111111111111111111111112';
 const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
 export function pulseData({inputs,result}) {
-  if (inputs.formula !== 'sol-usdc-volume-v2' || !['rose','fell','flat'].includes(result.status)) return null;
+  if (!['sol-usdc-volume-v2','sol-usdc-volume-v3'].includes(inputs.formula) || !['rose','fell','flat'].includes(result.status)) return null;
   const {window,pools} = result;
   if (pools.length !== 2) return null;
   const times = pools[0].hourly.map(([time])=>time);

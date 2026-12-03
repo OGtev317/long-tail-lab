@@ -5,6 +5,12 @@ import {checkClaim,claimId,windows} from './claim-check.mjs';
 
 const minute=60000, week=7*24*60*minute;
 const complete = status => ['rose','fell','flat'].includes(status);
+// Vision's log of its own promises: when each check was due, when it ran and what it found.
+// A check that runs more than two minutes after it was due is recorded as late, for example
+// after a restart; the log keeps the newest entries.
+const onTime=2*minute, logLimit=40;
+const logged=(entry,item)=>[...(entry.log ?? []),item].slice(-logLimit);
+const checksOf=entry=>(entry.log ?? []).filter(e=>e.event==='checked');
 
 // A file per article revision. A completed report pins its original pool selection for future checks.
 export async function createClaimDesk({directory,read,clock=Date.now}) {
@@ -25,9 +31,11 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
     const entry=entries.get(id);
     if(!entry) return null;
     const version=entry.versions.length, record=entry.versions.at(-1);
+    const checks=checksOf(entry);
     return {id,version,status:record?.result.status || 'queued',next:entry.next,
       published:record?.inputs.startedAt, window:record?.result.window, articleTime:entry.story.time, before:record?.result.before,after:record?.result.after,
-      retrying:entry.retrying};
+      retrying:entry.retrying,usual:record?.result.usual,checks:checks.length,late:checks.filter(e=>e.ran-e.due>onTime).length,
+      lastCheck:checks.at(-1) ?? null};
   }
   function lookup(id,version){
     const entry=entries.get(id);
@@ -35,8 +43,12 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
     const number=version===null ? entry.versions.length : Number(version);
     if(!Number.isSafeInteger(number) || number<1 || number>entry.versions.length) return null;
     const record=entry.versions[number-1], previous=entry.versions[number-2];
-    const correction=complete(previous?.result.status);
-    return {...record,edition:number,latest:entry.versions.length,correction,
+    // A new edition after a complete one is a correction when the method is the same, and a
+    // method update when a newer formula (such as the usual range) produced it.
+    const sameMethod=previous?.inputs.formula===record.inputs.formula;
+    const correction=complete(previous?.result.status) && sameMethod;
+    const methodUpdate=complete(previous?.result.status) && !sameMethod;
+    return {...record,edition:number,latest:entry.versions.length,correction,methodUpdate,log:entry.log ?? [],
       ...(version===null?{next:entry.next,retrying:entry.retrying}:{})};
   }
   async function cycle(stories){
@@ -47,14 +59,15 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
       const close=windows(story.time).afterEnd*1000;
       const pending=now<close;
       const versions=pending?[await checkClaim(story,read,clock)]:[];
-      await store(id,{story,versions,next:pending?close:now,retrying:false});
+      const next=pending?close:now;
+      await store(id,{story,versions,next,retrying:false,log:[{event:'scheduled',at:now,due:next}]});
     }
     const due=[...entries].filter(([,e])=>e.next!==null && e.next<=now)
       .sort((a,b)=>a[1].next-b[1].next);
     // At most two reports per minute, including catch-up after a restart.
     for(const [id,entry] of due.slice(0,2)){
       if(now-entry.story.time>week && entry.versions.some(v=>v.result.status!=='pending')){
-        await store(id,{...entry,next:null});continue;
+        await store(id,{...entry,next:null,log:logged(entry,{event:'closed',at:now})});continue;
       }
       const prior=entry.versions.at(-1);
       const lock=entry.versions.find(v=>v.result.pools.length===2)?.inputs.discovery;
@@ -66,11 +79,21 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
          (JSON.stringify(prior?.result)!==JSON.stringify(record.result) ||
           JSON.stringify(prior && pulseData(prior))!==JSON.stringify(pulseData(record)))) versions.push(record);
       const delay=complete(record.result.status)?360*minute:15*minute;
-      await store(id,{...entry,versions,next:now+delay,retrying:failed});
+      const item={event:'checked',due:entry.next,ran:now,status:record.result.status,failed,edition:versions.length};
+      await store(id,{...entry,versions,next:now+delay,retrying:failed,log:logged(entry,item)});
     }
   }
   let running;
   return {summary,lookup,
+    // Across every story Vision follows: how many checks it ran, how many ran late, and the next one due.
+    promises(){
+      let checks=0,late=0,following=0,next=null;
+      for(const entry of entries.values()){
+        for(const check of checksOf(entry)){checks++;if(check.ran-check.due>onTime)late++;}
+        if(entry.next!==null){following++;if(next===null || entry.next<next)next=entry.next;}
+      }
+      return {checks,late,following,next};
+    },
     latestFinding(){
       let latest;
       for(const [id] of entries){

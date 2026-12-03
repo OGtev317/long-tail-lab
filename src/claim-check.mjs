@@ -2,9 +2,15 @@ import {createHash} from 'node:crypto';
 import {selectPools} from './market.mjs';
 
 const hour = 3600;
+const day = 24 * hour;
 const duration = 3 * hour;
+// The usual range: the same clock hours on each of the previous seven days, so a rise after a
+// story can be told apart from the market's ordinary daily rhythm. At least five complete
+// days are needed to say where the story's hours fall.
+const priorDays = 7, minimumDays = 5;
 const legacy = 'solana-pool-volume-v1';
-export const formula = 'sol-usdc-volume-v2';
+const pairFormula = 'sol-usdc-volume-v2';
+export const formula = 'sol-usdc-volume-v3';
 const assets = new Map([
   ['solana', {name:'Wrapped SOL', mint:'So11111111111111111111111111111111111111112'}],
   ['usd-coin', {name:'USDC', mint:'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'}]
@@ -46,18 +52,46 @@ function selectPair(response) {
     return mints.includes('solana_'+sol) && mints.includes('solana_'+usdc);
   })},sol);
 }
-function candlePath(pool, window) {
-  const count = (window.afterEnd-window.beforeStart)/hour;
+function candlePath(pool, window, version=formula) {
+  // v3 asks the same request for seven more days of hours, so the usual range costs no extra call.
+  const count = (window.afterEnd-window.beforeStart)/hour + (version===formula ? priorDays*24 : 0);
   return '/onchain/networks/solana/pools/'+pool.address+'/ohlcv/hour?currency=usd&token='+pool.side+
     '&before_timestamp='+(window.afterEnd-1)+'&limit='+count+'&include_empty_intervals=true';
+}
+
+function priorDay(rows, window, daysBefore) {
+  const shift = daysBefore * day;
+  const before = volume(rows, window.beforeStart-shift), after = volume(rows, window.afterStart-shift);
+  return before === null || after === null ? null : [before, after];
+}
+function compare(value, values) {
+  const sorted = [...values].sort((a,b)=>a-b), middle = sorted.length >> 1;
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2;
+  return {value, min:sorted[0], median, max:sorted.at(-1), higherThan:values.filter(v=>v<value).length,
+    position: value>sorted.at(-1) ? 'above' : value<sorted[0] ? 'below' : 'within'};
+}
+// Where the story's hours fall among the same hours on the previous seven days, for the
+// combined volume after publication and for the change from before to after.
+function usualRange(series, window, before, after) {
+  const days = [];
+  for (let daysBefore = 1; daysBefore <= priorDays; daysBefore++) {
+    const parts = series.map(rows => priorDay(rows, window, daysBefore));
+    days.push(parts.every(Boolean) ? {daysBefore, before:parts[0][0]+parts[1][0], after:parts[0][1]+parts[1][1]}
+      : {daysBefore, before:null, after:null});
+  }
+  const measured = days.filter(d => d.after !== null);
+  if (measured.length < minimumDays) return {status:'insufficient', days, complete:measured.length};
+  return {status:'measured', days, complete:measured.length,
+    after:compare(after, measured.map(d => d.after)),
+    change:compare(after-before, measured.map(d => d.after-d.before))};
 }
 
 // Both the live response and offline replay use the same versioned arithmetic and selection rules.
 export function replay(inputs) {
   const {story, discovery, charts, startedAt} = inputs;
   const asset = assets.get(story.coin);
-  const old = inputs.formula === legacy;
-  if ((!old && inputs.formula !== formula) || !asset || !Number.isSafeInteger(story.time) ||
+  const old = inputs.formula === legacy, usual = inputs.formula === formula;
+  if ((!old && !usual && inputs.formula !== pairFormula) || !asset || !Number.isSafeInteger(story.time) ||
       !Number.isSafeInteger(startedAt)) throw Error('Unsupported claim evidence.');
   const window = windows(story.time);
   const base = {asset, window, pools:[]};
@@ -65,8 +99,9 @@ export function replay(inputs) {
   if (!old && discovery?.error) return {...base,status:'insufficient',reason:'Pool selection unavailable from CoinGecko.'};
   if (discovery?.path !== discoveryPath(old ? asset.mint : sol) || !Array.isArray(discovery.data?.data)) throw Error('Missing pool selection evidence.');
   const selected = old ? selectPools(discovery.data, asset.mint) : selectPair(discovery.data);
+  const series = [];
   const pools = selected.map(pool => {
-    const chart = charts.find(c => c.path === candlePath(pool, window));
+    const chart = charts.find(c => c.path === candlePath(pool, window, inputs.formula));
     const rows = chart?.data?.data?.attributes?.ohlcv_list;
     const meta = chart?.data?.meta;
     const chartMints = [meta?.base?.address,meta?.quote?.address];
@@ -75,6 +110,7 @@ export function replay(inputs) {
     if (!matches || !Array.isArray(rows)) return {...pool,reason:'Missing series or mint mismatch.'};
     const before = volume(rows,window.beforeStart), after = volume(rows,window.afterStart);
     if (before === null || after === null) return {...pool,reason:'Missing, repeated or invalid hourly observation.'};
+    series.push(rows);
     const measured = {...pool,before,after,change:after-before};
     if (!old) measured.hourly = rows.filter(([t]) =>
       (t>=window.beforeStart && t<window.beforeEnd) || (t>=window.afterStart && t<window.afterEnd)
@@ -86,8 +122,10 @@ export function replay(inputs) {
   const before = pools[0].before+pools[1].before, after = pools[0].after+pools[1].after;
   const gains = pools.reduce((sum,p)=>sum+Math.max(0,p.change),0);
   if (![before,after,gains].every(Number.isFinite)) return result;
-  return {...result,status:after>before?'rose':after<before?'fell':'flat',before,after,
+  const measured = {...result,status:after>before?'rose':after<before?'fell':'flat',before,after,
     pools:pools.map(p=>({...p, shareOfGains:gains ? Math.max(0,p.change)/gains : null}))};
+  if (usual) measured.usual = usualRange(series, window, before, after);
+  return measured;
 }
 
 export async function checkClaim(story, read, clock=Date.now, lockedDiscovery) {

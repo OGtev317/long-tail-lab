@@ -28,7 +28,7 @@ test('frozen source observations reproduce the split windows, signed changes and
   assert.equal(saved.result.after-saved.result.before,60);
   assert.equal(saved.inputs.charts.length,2);
   assert.match(saved.inputs.charts[1].path,/token=quote/);
-  assert.match(saved.inputs.charts[0].path,/limit=7/);
+  assert.match(saved.inputs.charts[0].path,/limit=175/,'the six hours, the publication hour and seven earlier days');
   assert.ok(saved.inputs.story.url);
 });
 
@@ -38,7 +38,7 @@ test('exact-hour publication uses adjacent complete windows, pending checks cons
   assert.equal(pending.result.status,'pending');
   const done=await checkClaim(exact,read,()=>noon+3*3600000);
   assert.equal(done.result.window.beforeEnd,done.result.window.afterStart);
-  assert.match(done.inputs.charts[0].path,/limit=6/);
+  assert.match(done.inputs.charts[0].path,/limit=174/);
   assert.notEqual(claimId(story),claimId({...story,title:'Updated headline'}));
   assert.equal(claimId({...story,coin:'bitcoin'}),null);
 });

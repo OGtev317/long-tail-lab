@@ -14,7 +14,7 @@ import {marketView} from './markets-feed.mjs';
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
-const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
+const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']],['/follow.css',['follow.css','text/css']],['/follow.js',['follow.js','text/javascript']]]);
 const feeds = new Map();
 const newsWire=createNewsWire(read);
 
@@ -77,7 +77,7 @@ createServer(async (req,res) => {
       const cards=Object.fromEntries(Object.entries(current.cards).map(([key,card])=>[key,{
         ...card,stories:card.stories.map(story=>({...story,claim:claims.summary(claimId(story))}))
       }]));
-      return send(200,'application/json',JSON.stringify({...current,cards,finding:claims.latestFinding()}));
+      return send(200,'application/json',JSON.stringify({...current,cards,finding:claims.latestFinding(),promises:claims.promises()}));
     }
     if (url.pathname === '/api/hour-trades') {
       return send(200,'application/json',JSON.stringify(await trades.inspect(url.searchParams)));
