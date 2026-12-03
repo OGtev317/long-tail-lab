@@ -80,7 +80,7 @@ export async function snapshot({mint, now, read, mode}) {
 export function provider(key, fetcher=fetch) {
   if (!key?.trim()) throw Error('Live mode needs COINGECKO_API_KEY in the local .env file.');
   return async path => {
-    if (!path.startsWith('/onchain/networks/solana/') && !path.startsWith('/simple/price?') && !path.startsWith('/coins/markets?')) throw Error('Unsupported provider path.');
+    if (!path.startsWith('/onchain/networks/solana/') && !path.startsWith('/simple/price?') && !path.startsWith('/coins/markets?') && !/^\/coins\/[a-z0-9-]+\/market_chart\?/.test(path)) throw Error('Unsupported provider path.');
     let res;
     try {
       res = await fetcher('https://pro-api.coingecko.com/api/v3'+path,{

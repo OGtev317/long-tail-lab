@@ -26,3 +26,23 @@ article{background:white;border:1px solid var(--line);border-radius:.7rem;paddin
 details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:block;overflow-wrap:anywhere}footer{border-top:1px solid var(--line);margin-top:1.25rem;padding:1rem 0;font-size:.87rem}
 .sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 @media(max-width:36rem){td,th{padding:.55rem .35rem}th:last-child,td:last-child{display:none}.chat{margin:.9rem 0 1.35rem}.intro{font-size:1rem}.examples button{font-size:.84rem}.table-scroll{font-size:.88rem}}
+.explorer{margin:.8rem 0 1rem;padding:clamp(.85rem,2vw,1.4rem);background:#fff;border:1px solid var(--line);border-radius:1rem}
+.explorer h3{font:500 1.6rem Georgia,serif;margin-bottom:.55rem}
+.chart-controls,.chart-reading,.chart-axis{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.chart-controls{margin-bottom:.75rem}.chart-controls select{font:inherit;max-width:100%;padding:.45rem;color:var(--ink);border:1px solid var(--line);border-radius:.5rem;background:white}
+.chart-controls [aria-pressed=true]{background:var(--pine);color:white}.timeline{min-width:0;margin:.7rem 0}
+.chart-reading strong{font-size:1.4rem;font-variant-numeric:tabular-nums}.chart-reading span,.chart-axis,.chart-hint{color:var(--muted);font-size:.88rem}
+.timeline canvas{display:block;width:100%;height:clamp(7rem,19vw,10rem);cursor:crosshair;touch-action:pan-y}
+.chart-axis{justify-content:space-between;font-size:.8rem}.timeline input{width:100%;accent-color:var(--pine);margin:.45rem 0}
+.timeline small{display:block}.timeline button{margin-top:.6rem}.grid meter{display:block;width:100%;height:.85rem;margin:.3rem 0 .75rem;accent-color:#438860}
+#market-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:1rem 0 1.6rem}
+.market-card{position:relative;min-width:0;padding:1rem;border-radius:.85rem}.market-card:has([aria-pressed=true]){border-color:#3e7663;background:#f2f8f1}
+.market-card h3 button{font:600 1.12rem/1.2 "Inter",system-ui,sans-serif;color:var(--pine);text-decoration:underline;text-decoration-color:#a6bdae;text-underline-offset:.2em;padding:.3rem 0;margin:0;background:none;border:none}.market-card h3 button:hover{text-decoration-color:currentColor}
+.market-card>small{display:block;margin-top:.65rem}.market-card small{font-size:.8rem}
+.mini-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.4rem;margin-top:.45rem;align-items:baseline;font-size:.93rem}.mini-row span{overflow-wrap:anywhere}
+.mini-row strong{font-size:.88rem;font-variant-numeric:tabular-nums}.mini-row meter{display:block;grid-column:1/-1;width:100%;height:.5rem}
+#detail-title{font:500 1.65rem Georgia,serif}#market-detail{scroll-margin-top:1rem}
+@media(max-width:50rem){#market-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:33rem){#market-cards{grid-template-columns:1fr}}
+.market-card h3 button::after{content:'';position:absolute;inset:0;border-radius:.85rem}
+.market-card:focus-within{outline:2px solid #468df3;outline-offset:2px}

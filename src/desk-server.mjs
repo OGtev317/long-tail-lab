@@ -2,12 +2,13 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {provider} from './market.mjs';
 import {answer} from './desk.mjs';
+import {priceHistory} from './price-history.mjs';
 import {marketView} from './markets-feed.mjs';
 
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
-const assets = new Map([['/',['index.html','text/html']],['/desk.js',['desk.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
+const assets = new Map([['/',['index.html','text/html']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
 const feeds = new Map();
 function today(view) {
   const feed=feeds.get(view);
@@ -38,6 +39,10 @@ createServer(async (req,res) => {
     if (req.headers['x-pool-brief'] !== 'desk' || (req.headers.origin && req.headers.origin !== origin))
       return send(403,'text/plain','Open the local dashboard.');
     if (url.pathname === '/api/today') return send(200,'application/json',JSON.stringify(await today(url.searchParams.get('view') ?? 'pools')));
+    if (url.pathname === '/api/history') {
+      const data=await priceHistory(url.searchParams.get('coin'),url.searchParams.get('days'),read);
+      return send(200,'application/json',JSON.stringify(data));
+    }
     if (url.pathname !== '/api/ask') return send(404,'text/plain','Unknown route.');
     const question=url.searchParams.get('q') || '';
     const view=chatViews.get(question.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:show me|show) (?:the )?/,''));
@@ -45,7 +50,7 @@ createServer(async (req,res) => {
     const result = await answer(question,read,Date.now(),url.searchParams.get('coin'));
     send(200,'application/json',JSON.stringify({...result, retrieved:result.sources.length ? new Date().toISOString() : null}));
   } catch (error) {
-    if (error instanceof RangeError) return send(400,'application/json',JSON.stringify({error:'Unknown market view.'}));
+    if (error instanceof RangeError) return send(400,'application/json',JSON.stringify({error:error.message}));
     const detail = error.message.startsWith('CoinGecko ') ? error.message : 'The request could not be completed.';
     send(502,'application/json',JSON.stringify({error:detail}));
   }

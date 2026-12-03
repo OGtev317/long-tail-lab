@@ -1,3 +1,4 @@
+import {priceExplorer,timeline} from './charts.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
   const node=document.createElement(tag);
@@ -41,12 +42,24 @@ function display(data,target,chat=false) {
   target.replaceChildren();
   if (chat) target.append(el('strong',data.title));
   if (data.detail) target.append(el('p',data.detail));
+  if (!chat && data.rows?.length) {
+    target.append(priceExplorer(data.rows,{request,explain:explainPoint,state:chartState}));
+  }
+  if(data.hours?.length) {
+    target.append(timeline(data.hours.map(([seconds,volume])=>[seconds*1000,volume]),{bars:true}));
+  }
   if (data.rows) target.append(data.rows.length?marketsTable(data.rows):el('p','No observations returned.'));
   if (data.pools) {
     const grid=el('div');grid.className='grid';
     for (const pool of data.pools) {
       const card=el('article'),q='Busiest hour for pool '+pool.address;
       card.append(el('h3',pool.name),el('small',pool.venue),el('p','24h volume · '+money(pool.volume,true)),el('b','Busiest hour'),action('Today UTC',q),action('Last 24 hours',q+' last 24 hours'));
+      const max=Math.max(...data.pools.map(p=>p.volume ?? 0));
+      if(Number.isFinite(pool.volume) && max>0){
+        const scale=el('meter');scale.min=0;scale.max=max;scale.value=pool.volume;
+        scale.setAttribute('aria-label','Trading volume compared with the highest volume among the displayed pools');
+        card.insertBefore(scale,card.querySelector('b'));
+      }
       grid.append(card);
     }
     target.append(data.pools.length?grid:el('p','No eligible Solana pools returned.'));
@@ -65,6 +78,13 @@ function message(name,text) {
   thread.scrollTop=thread.scrollHeight;return body;
 }
 let sending=false, previousCoin=null;
+function explainPoint(question,result) {
+  if(sending)return;
+  message('You',question);
+  const reply=message('Vision','');
+  display(result,reply,true);previousCoin=result.coin;
+  thread.scrollTop=thread.scrollHeight;thread.scrollIntoView({block:'nearest'});
+}
 async function ask(raw) {
   const question=raw.trim();
   if (!question || sending) return;
@@ -82,28 +102,74 @@ async function ask(raw) {
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();ask(byId('question').value);};
 for(const b of document.querySelectorAll('.examples button')) b.onclick=()=>ask(b.textContent);
-let view='coins', version=0;
-const snapshots=new Map();
-async function refresh() {
-  const ticket=++version, key=view, previous=snapshots.get(key);
-  byId('refresh').disabled=true;
-  if(previous) display(previous,byId('feed')); else byId('feed').replaceChildren();
-  byId('status').textContent='Checking CoinGecko…';
-  try {
-    const data=await request('/api/today?view='+key);
-    if (version!==ticket) return;
-    snapshots.set(key,data);display(data,byId('feed'));
-    byId('status').textContent='Retrieved '+new Date(data.retrieved).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit', timeZone:'UTC'})+' UTC';
-  } catch(error) {
-    if(version===ticket) byId('status').textContent=(previous?'Showing previous snapshot from '+previous.retrieved+'. ':'')+error.message;
-  } finally {if(version===ticket) byId('refresh').disabled=false;}
+const groups=new Map([['coins','Top coins'],['movers','Biggest moves'],['stablecoins','Stablecoins'],
+  ['defi','DeFi'],['assets','Tokenized assets'],['pools','Solana pools']]);
+const cards=new Map(), snapshots=new Map(), errors=new Map();
+const chartState={coin:null,days:'1'};
+let view='coins', busy=false;
+const utc=iso=>new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
+
+function renderDetail(){
+  const data=snapshots.get(view),error=errors.get(view);
+  byId('detail-title').textContent=groups.get(view);
+  byId('status').textContent=error
+    ? (data?'Previous snapshot · '+utc(data.retrieved)+'. ':'')+error
+    : data?'Retrieved '+utc(data.retrieved):'Checking CoinGecko…';
+  if(data) display(data,byId('feed'));else byId('feed').replaceChildren();
 }
-for (const button of byId('views').querySelectorAll('button')) {
-  button.onclick=()=>{
-    view=button.dataset.view;
-    for(const option of byId('views').children) option.setAttribute('aria-pressed',String(option===button));
-    refresh();
-  };
+function selectMarket(key){
+  view=key;
+  for(const [which,card] of cards) card.button.setAttribute('aria-pressed',String(which===view));
+  renderDetail();
+  byId('detail-title').focus({preventScroll:true});byId('market-detail').scrollIntoView({block:'start'});
+}
+function renderCard(key){
+  const {body,time}=cards.get(key), data=snapshots.get(key);
+  body.replaceChildren();
+  const error=errors.get(key);
+  time.textContent=data?(error?'Previous snapshot · ':'Retrieved ')+utc(data.retrieved):'';
+  if(!data){body.append(el('p',error || 'Loading observations…'));return;}
+  if(error)body.append(el('p','Refresh failed.'));
+  const pool=key==='pools';
+  const rows=(pool?data.pools:data.rows).slice(0,3);
+  const caption=pool?'24h trading volume · trending order':key==='movers'?'24h price moves · top 100 by size':'24h price moves · market cap order';
+  body.append(el('small',caption));
+  if(!rows.length){body.append(el('p','No observations returned.'));return;}
+  const values=rows.map(row=>pool?row.volume:row.change);
+  const max=Math.max(0,...values.filter(Number.isFinite).map(Math.abs));
+  for(const [i,row] of rows.entries()){
+    const value=values[i],line=el('div');line.className='mini-row';
+    const name=el('span',row.name),amount=el('strong',pool?money(value,true):value===null?'Unavailable':(value>0?'+':'')+value.toFixed(2)+'%');
+    if(!pool && value!==null) amount.className=value>0?'gain':value<0?'loss':'';
+    line.append(name,amount);
+    if(Number.isFinite(value) && max>0){
+      const bar=el('meter');bar.min=0;bar.max=max;bar.value=Math.abs(value);
+      bar.setAttribute('aria-hidden','true');line.append(bar);
+    }
+    body.append(line);
+  }
+}
+for(const [key,title] of groups){
+  const article=el('article'),button=el('button',title),body=el('div'),time=el('small');
+  article.className='market-card';button.setAttribute('aria-pressed',String(key===view));
+  button.setAttribute('aria-controls','market-detail');button.onclick=()=>selectMarket(key);
+  const heading=el('h3');heading.append(button);article.append(heading,body,time);
+  byId('market-cards').append(article);cards.set(key,{button,body,time});renderCard(key);
+}
+byId('detail-title').tabIndex=-1;
+async function refresh(){
+  if(busy)return;
+  busy=true;byId('refresh').disabled=true;
+  try{
+    await Promise.all([...groups.keys()].map(async key=>{
+      try{
+        const data=await request('/api/today?view='+key);
+        snapshots.set(key,data);errors.delete(key);
+      }catch(error){errors.set(key,error.message);}
+      renderCard(key);
+      if(key===view)renderDetail();
+    }));
+  }finally{busy=false;byId('refresh').disabled=false;}
 }
 byId('refresh').onclick=refresh;refresh();
-setInterval(()=>{if(!document.hidden && !byId('refresh').disabled) refresh();},300_000);
+setInterval(()=>{if(!document.hidden)refresh();},300_000);
