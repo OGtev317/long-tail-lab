@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
+import {createTradeDesk,finalizedTransaction} from './hour-trades.mjs';
 import {createClaimDesk} from './claim-desk.mjs';
 import {claimId} from './claim-check.mjs';
 import {createWatcher} from './story-watch.mjs';
@@ -12,7 +13,7 @@ import {marketView} from './markets-feed.mjs';
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
-const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
+const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
 const feeds = new Map();
 
 function today(view) {
@@ -29,6 +30,7 @@ function today(view) {
 
 const stateDir=new URL('../out/',import.meta.url);
 const claims=await createClaimDesk({directory:new URL('claim-history-v2/',stateDir).pathname,read});
+const trades=createTradeDesk({directory:new URL('trade-hours/',stateDir).pathname,claims,read});
 const stateFile=new URL('story-watch-v1.json',stateDir);
 let initial;
 try{initial=JSON.parse(await readFile(stateFile,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -65,6 +67,13 @@ createServer(async (req,res) => {
         ...card,stories:card.stories.map(story=>({...story,claim:claims.summary(claimId(story))}))
       }]));
       return send(200,'application/json',JSON.stringify({...current,cards,finding:claims.latestFinding()}));
+    }
+    if (url.pathname === '/api/hour-trades') {
+      return send(200,'application/json',JSON.stringify(await trades.inspect(url.searchParams)));
+    }
+    if (url.pathname === '/api/hour-tx') {
+      const selection=await trades.transaction(url.searchParams);
+      return send(200,'application/json',JSON.stringify(await finalizedTransaction(selection)));
     }
     if (url.pathname === '/api/claim') {
       const id=url.searchParams.get('id');

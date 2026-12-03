@@ -26,7 +26,7 @@ The first page of [top pools by token](https://docs.coingecko.com/reference/top-
 
 ## How Solana is used
 
-All pool discovery and pool candle requests use the `solana` network. The desk also supports coin-level aggregate queries through the separate simple price endpoint. Selection uses the token's 32-byte mint address, including when it is the quote side of a pool. Each evidence record carries the mint and pool addresses. All market observations come through CoinGecko. The app uses no wallet, funds, signatures or direct RPC.
+All pool discovery and pool candle requests use the `solana` network. The desk also supports coin-level aggregate queries through the separate simple price endpoint. Selection uses the token's 32-byte mint address, including when it is the quote side of a pool. Each evidence record carries the mint and pool addresses. All market observations come through CoinGecko. The optional finality button reads a public transaction signature through Solana RPC. All market valuations come from CoinGecko.
 
 ## Reading a result
 
@@ -77,3 +77,11 @@ Exit code 0 means the saved inputs reproduce the saved result. An independently 
 Open **Check this claim** on a published volume finding. Its Market pulse uses the frozen edition’s hourly candles. Points show the USD close at the end of each interval for one identified pool; shading spans that hour’s reported low and high. Price marks require an unambiguous SOL orientation, a valid price range and positive volume. Stacked segments show reported USD turnover by pool. A triangle marks the article’s publication time. Rings identify the highest combined volume among the included hours, including ties. The publication hour is omitted when it straddles the window boundary.
 
 Hover, focus or select a mark to inspect its dated source. Each evidence row links to that part of the numbered local edition. Exported HTML preserves the chart and the source rows for offline reading. Rechecks issue a new edition if plotted prices or measured volumes change. These candles support observations about trading; executable order-book depth, trader identity, motive and cryptographic attestation require separate evidence. [CoinGecko pool OHLCV specification](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
+
+### Inspect the swaps behind an hour
+
+Open a saved Market pulse edition, select a volume bar or the busiest-hour ring, and choose **Inspect this hour** for a named pool. Vision fetches the CoinGecko pool trades for that edition’s UTC hour using inclusive bounds from the start second through the final second. It requests up to 300 records per page, follows the cursor to its explicit end and includes provider-flagged anomalous trades. Each distinct trade ID counts once. Multiple swaps can share one Solana transaction signature.
+
+The inspection ranks swaps by reported USD value, totals their unrounded valuations, compares the sum with the edition’s saved candle and shows the share of the largest ten swaps (or all swaps if fewer than ten). A failed page, missing cursor metadata, malformed trade or conflicting duplicate yields partial coverage and withholds the total and percentage. Complete inspections are cached in the ignored local `out/trade-hours/` directory. The JSON download contains the source request, collection times, observed trade IDs, amounts and signatures. [CoinGecko historical pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address-range)
+
+Each swap links to Solana Explorer. **Check finality on Solana** sends only the selected public signature in a read-only mainnet `getTransaction` request at finalized commitment. The check reports success or failure, agreement with the provider’s slot, a reference to the pool in instruction accounts when visible, and the two mints in transaction-wide token balance records. A routed transaction may contain other swaps. CoinGecko supplies the USD value. Public RPC may be rate limited or lack archival coverage. [Solana getTransaction](https://solana.com/developers/docs/rpc/http/gettransaction)

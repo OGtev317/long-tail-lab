@@ -82,6 +82,11 @@ export function pulseChart(record,editionUrl) {
       bottom-=height;
       const capture=inputs.charts.find(c=>c.path.startsWith('/onchain/networks/solana/pools/'+pools[i].address+'/'));
       detail.append(node('p',label),node('code',capture.path),node('small','Retrieved '+utc(capture.retrievedAt/1000)));
+      const address=new URL(editionUrl);
+      address.pathname='/hour';address.searchParams.set('pool',pools[i].address);
+      address.searchParams.set('hour',h.time);
+      const link=node('a','Inspect this hour · '+names[i]);
+      link.href=address.href;link.className='inspect-trades';detail.append(link);
     });
     if(h.total===peak && peak>0){
       inspect(svg('circle',{cx:mid,cy:bottom-5,r:4,fill:'#fff',stroke:'#293f48','stroke-width':2}),id,'Highest combined volume in the sampled hours · '+span+' · '+number(peak));

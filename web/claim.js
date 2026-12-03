@@ -92,6 +92,7 @@ function show({inputs,result,edition,latest,retrying,next,correction}) {
   }
   for(const detail of archived.querySelectorAll('.pulse details')) detail.open=true;
   archived.querySelector('.pulse-readout')?.remove();
+  for(const link of archived.querySelectorAll('.inspect-trades'))link.remove();
   body.append(archived);copy.append(head,body);
   const links = document.createElement('p');
   links.append(download('vision-claim.html','text/html;charset=utf-8','<!doctype html>'+copy.outerHTML),' · ',

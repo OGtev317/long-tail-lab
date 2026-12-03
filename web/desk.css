@@ -113,3 +113,7 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .pulse-readout{background:#eef3ed;padding:.55rem .8rem;min-height:2.6em}
 .pulse details:target{border-left:.2rem solid #24686c;padding-left:.65rem}
 .pulse details p{margin-bottom:.35rem}
+.inspect-trades{display:inline-block;margin:.35rem 0 .65rem;font-weight:650}
+.swap-pages{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.swap-list li{border-top:1px solid var(--line);padding:.65rem .25rem}
+.swap-list li a,.swap-list li button{display:inline-block;margin:.35rem .65rem .25rem 0}

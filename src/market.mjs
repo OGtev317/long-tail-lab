@@ -2,8 +2,8 @@ const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const hour = 3600;
 export const hours = 6;
 
-export function isAddress(value) {
-  if (typeof value !== 'string' || value.length < 32 || value.length > 44) return false;
+export function isBase58Bytes(value, bytes) {
+  if (typeof value !== 'string' || value.length < bytes || value.length > Math.ceil(bytes*8/Math.log2(58))) return false;
   let number = 0n;
   for (const char of value) {
     const digit = alphabet.indexOf(char);
@@ -12,7 +12,11 @@ export function isAddress(value) {
   }
   const leadingZeros = value.match(/^1*/)[0].length;
   const byteCount = number === 0n ? 0 : Math.ceil(number.toString(2).length / 8);
-  return leadingZeros + byteCount === 32;
+  return leadingZeros + byteCount === bytes;
+}
+
+export function isAddress(value) {
+  return isBase58Bytes(value,32);
 }
 
 function positive(value) {
