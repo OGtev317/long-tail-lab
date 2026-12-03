@@ -344,15 +344,31 @@ function showQuotes(data){
   if(latestQuoteTime && data.retrieved<latestQuoteTime)return;
   latestQuoteTime=data.retrieved;
   byId('quote-time').textContent='Retrieved '+utc(data.retrieved)+' · checks every minute';
-  const quotes=byId('quotes');quotes.replaceChildren();
+  const quotes=byId('quotes');
+  if(quotes.contains(document.activeElement))return;
+  quotes.replaceChildren();
+  const track=el('div');track.className='ticker-track';
+  const group=el('div');group.className='ticker-group';
   for(const row of data.rows.filter(r=>Number.isFinite(r.price)).slice(0,6)){
     const button=action('', 'Price of '+row.id);
     button.setAttribute('aria-label','Ask Vision for the price of '+row.name);
     button.append(el('small',row.symbol),el('b',money(row.price)));
-    quotes.append(button);
+    group.append(button);
   }
-  if(!quotes.childElementCount)quotes.textContent='No verified price observations.';
+  if(!group.childElementCount){quotes.textContent='No price observations available.';return;}
+  const repeat=group.cloneNode(true);repeat.setAttribute('aria-hidden','true');
+  for(const [index,button] of [...repeat.children].entries()){
+    button.tabIndex=-1;
+    button.onclick=()=>group.children[index].click();
+  }
+  track.append(group,repeat);quotes.append(track);
 }
+byId('ticker-pause').onclick=()=>{
+  const button=byId('ticker-pause'),paused=button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed',String(paused));
+  button.textContent=paused?'Resume ticker':'Pause ticker';
+  byId('quotes').classList.toggle('paused',paused);
+};
 function quoteError(){
   byId('quote-time').textContent=latestQuoteTime?'Previous prices · '+utc(latestQuoteTime)+' · refresh failed':'Live prices unavailable';
 }

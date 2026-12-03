@@ -151,3 +151,13 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .quote-title #top-coins{padding:.1rem 0;border:0;background:none;color:#f6fcff;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
 #quotes{display:flex;overflow-x:auto;gap:.55rem;scrollbar-width:thin;padding-bottom:.2rem}
 #quotes button{flex:1 0 7rem}
+
+#quotes{display:block;overflow-x:auto;scrollbar-width:none;padding:0}
+#quotes::-webkit-scrollbar{display:none}
+.ticker-track{display:flex;width:max-content;min-width:200%;animation:ticker-scroll 32s linear infinite}
+.ticker-group{display:flex;width:max-content;min-width:50%;gap:.55rem;padding-right:.55rem}
+#quotes .ticker-group button{flex:1 0 7rem}
+#quotes:hover .ticker-track,#quotes:focus-within .ticker-track,#quotes.paused .ticker-track{animation-play-state:paused}
+#ticker-pause{padding:.2rem .55rem;background:transparent;border-color:#86a7b7;color:white;font-size:.78rem}
+@keyframes ticker-scroll{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.ticker-track{animation:none}#quotes{scrollbar-width:thin}#ticker-pause{display:none}}
