@@ -5,6 +5,7 @@ import {createClaimDesk} from './claim-desk.mjs';
 import {claimId} from './claim-check.mjs';
 import {createWatcher} from './story-watch.mjs';
 import {provider} from './market.mjs';
+import {createNewsWire} from './news-wire.mjs';
 import {marketNews} from './coverage.mjs';
 import {answer} from './desk.mjs';
 import {priceHistory} from './price-history.mjs';
@@ -15,6 +16,7 @@ const origin = 'http://127.0.0.1:'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
 const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']]]);
 const feeds = new Map();
+const newsWire=createNewsWire(read);
 
 function today(view) {
   const feed=feeds.get(view);
@@ -57,6 +59,15 @@ createServer(async (req,res) => {
     const url = new URL(req.url,origin);
     const asset = assets.get(url.pathname);
     if (asset) return send(200,asset[1],await readFile(new URL('../web/'+asset[0],import.meta.url)));
+    if (url.pathname === '/api/news-stream') {
+      const sameSite=req.headers['sec-fetch-site']==='same-origin' || req.headers['x-pool-brief']==='desk';
+      if(!sameSite || (req.headers.origin && req.headers.origin!==origin))return send(403,'text/plain','Open the local dashboard.');
+      res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','X-Accel-Buffering':'no'});
+      res.write('retry: 5000\n\n');
+      const stop=newsWire.subscribe(state=>res.write('data: '+JSON.stringify(state)+'\n\n'));
+      const keepalive=setInterval(()=>res.write(': heartbeat\n\n'),15000);
+      res.on('close',()=>{clearInterval(keepalive);stop();});return;
+    }
     if (req.headers['x-pool-brief'] !== 'desk' || (req.headers.origin && req.headers.origin !== origin))
       return send(403,'text/plain','Open the local dashboard.');
     if (url.pathname === '/api/today') return send(200,'application/json',JSON.stringify(await today(url.searchParams.get('view') ?? 'pools')));
@@ -102,4 +113,5 @@ createServer(async (req,res) => {
 }).listen(port,'127.0.0.1',()=>{
   console.log('Pool Brief is available at '+origin);
   tick();setInterval(tick,60_000).unref();
+  setInterval(()=>newsWire.check(),5000).unref();
 });

@@ -1,3 +1,4 @@
+import {windowLabel} from './coverage.js';
 import {pulseChart} from './pulse.js';
 const report = document.getElementById('claim-report');
 const status = document.getElementById('claim-status');
@@ -36,13 +37,16 @@ function show({inputs,result,edition,latest,retrying,next,correction}) {
   }
   report.append(node('h2',finding),node('p','This measures trading around publication. The figures alone cannot establish why traders acted or verify other claims in the article.'),
   );
+  const periods=node('div','');periods.className='window-pair';
+  for(const [label,start,end] of [['3 hours before',window.beforeStart,window.beforeEnd],['3 hours after',window.afterStart,window.afterEnd]]){
+    const period=node('div','');period.append(node('strong',label),node('small',windowLabel(start,end)));
+    periods.append(period);
+  }
+  report.append(periods);
+  if(window.beforeEnd!==window.afterStart)report.append(node('small','The hour containing publication is excluded from both periods.'));
   const chart=pulseChart({inputs,result,edition},location.origin+'/claim?id='+id+'&v='+edition);
   if(chart) report.append(chart);
-  report.append(node('h3','Comparison windows'));
-  for (const [label,start,end] of [['Before',window.beforeStart,window.beforeEnd],['After',window.afterStart,window.afterEnd]]) {
-    report.append(node('p',label+' · '+utc(start*1000)+' to '+utc(end*1000)));
-  }
-  report.append(node('small','Each window sums three completed UTC hours of reported USD volume. A partial publication hour is excluded.'),
+  report.append(
     node('h3','Pools and calculation'),node('p',asset.name+' · story asset mint'),node('code',asset.mint),
     node('p','Selection uses the two highest-reserve pools containing the exact wrapped SOL and USDC mints on the first wrapped SOL pool page. Later checks reuse the original pair of pools. Historical pool rankings may differ. Each change equals after minus before. Share of gains divides a pool’s positive change by the sum of positive changes.'));
   const maxVolume=Math.max(0,...pools.flatMap(p=>p.reason?[]:[p.before,p.after]));

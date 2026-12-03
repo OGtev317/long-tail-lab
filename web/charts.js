@@ -129,7 +129,7 @@ export function timeline(points,{bars=false,gapMs,onExplain,coverage}) {
       const hit=events.reduce((a,b)=>distance(a)<=distance(b)?a:b);
       if(distance(hit)<=10){
         const link=[...box.querySelectorAll('.related-media a')].find(a=>a.href===hit.url);
-        if(link){draw(bracket(points,hit.time,gapMs).before);link.focus();return;}
+        if(link){const drawer=link.closest('details');if(drawer)drawer.open=true;draw(bracket(points,hit.time,gapMs).before);link.focus();return;}
       }
     }
     inspect(event);
@@ -161,7 +161,7 @@ export function priceExplorer(rows,{request,explain,state}) {
   const picker=make('select');picker.setAttribute('aria-label','Coin to chart');
   for(const row of rows) picker.add(new Option(row.name,row.id));
   if(rows.some(r=>r.id===state.coin)) picker.value=state.coin;
-  const periods=[['1','24 hours'],['7','7 days']].map(([days,label])=>{
+  const periods=[['1','Last 24 hours'],['7','Last 7 days']].map(([days,label])=>{
     const button=make('button',label);button.onclick=()=>{state.days=days;load();};return button;
   });
   controls.append(picker,...periods);panel.append(heading,controls);
@@ -169,7 +169,7 @@ export function priceExplorer(rows,{request,explain,state}) {
   async function load(){
     const turn=++version,coin=picker.value,days=state.days;
     const name=picker.selectedOptions[0].textContent;
-    const coverage={name,days,load:()=>request('/api/coverage?coin='+encodeURIComponent(coin))};
+    const coverage={name,days,collapsed:true,load:()=>request('/api/coverage?coin='+encodeURIComponent(coin))};
     state.coin=coin;
     periods.forEach((b,i)=>b.setAttribute('aria-pressed',String(days===(i?'7':'1'))));
     content.textContent='Loading price history…';

@@ -26,7 +26,7 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
     if(!entry) return null;
     const version=entry.versions.length, record=entry.versions.at(-1);
     return {id,version,status:record?.result.status || 'queued',next:entry.next,
-      published:record?.inputs.startedAt, before:record?.result.before,after:record?.result.after,
+      published:record?.inputs.startedAt, window:record?.result.window, articleTime:entry.story.time, before:record?.result.before,after:record?.result.after,
       retrying:entry.retrying};
   }
   function lookup(id,version){

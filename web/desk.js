@@ -1,4 +1,4 @@
-import {coverageList,storyLink} from './coverage.js';
+import {coverageList,windowLabel} from './coverage.js';
 import {priceExplorer,timeline} from './charts.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
@@ -68,7 +68,7 @@ function display(data,target,chat=false) {
     target.append(data.pools.length?grid:el('p','No eligible Solana pools returned.'));
     if(!chat) {
       const news=el('div','Checking Solana network coverage…');target.append(news);
-      request('/api/coverage?coin=solana').then(data=>news.replaceChildren(coverageList(data,{name:'Solana network'})))
+      request('/api/coverage?coin=solana').then(data=>news.replaceChildren(coverageList(data,{name:'Solana network',collapsed:true})))
         .catch(()=>{news.textContent='Solana network news is unavailable.';});
     }
   }
@@ -135,12 +135,12 @@ function renderCard(key){
   const {body,time}=cards.get(key), data=snapshots.get(key);
   body.replaceChildren();
   const error=errors.get(key);
-  time.textContent=data?(error?'Previous snapshot · ':'Retrieved ')+utc(data.retrieved):'';
+  time.textContent=data&&error?'Last retrieved '+storyTime(data.retrieved):'';
   if(!data){body.append(el('p',error || 'Loading observations…'));return;}
   if(error)body.append(el('p','Refresh failed.'));
   const pool=key==='pools';
   const rows=(pool?data.pools:data.rows).slice(0,3);
-  const caption=pool?'24h trading volume · trending order':key==='movers'?'24h price moves · top 100 by size':'24h price moves · market cap order';
+  const caption=pool?'Trading volume':key==='movers'?'Largest price changes':'Price change';
   body.append(el('small',caption));
   if(!rows.length){body.append(el('p','No observations returned.'));return;}
   const values=rows.map(row=>pool?row.volume:row.change);
@@ -161,58 +161,146 @@ for(const [key,title] of groups){
   const article=el('article'),button=el('button',title),body=el('div'),time=el('small');
   article.className='market-card';article.dataset.market=key;button.setAttribute('aria-pressed',String(key===view));
   button.setAttribute('aria-controls','market-detail');button.onclick=()=>selectMarket(key);
-  const heading=el('h3'),stories=el('section');stories.className='story-watch';stories.textContent='Checking stories…';
-  heading.append(button);article.append(heading,body,time,stories);
-  byId('market-cards').append(article);cards.set(key,{button,body,time,stories});renderCard(key);
+  const heading=el('h3');
+  heading.append(button);article.append(heading,body,time);
+  byId('market-cards').append(article);cards.set(key,{button,body,time});renderCard(key);
 }
 const metricLabels={price:'Price context',volume:'Rolling 24h volume',cap:'Market cap',peg:'Distance from $1 peg'};
 const storyTime=ms=>new Date(ms).toLocaleString('en-GB',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
 function metricValue(metric,value){
   return metric==='peg'?(value>=0?'+':'')+value.toFixed(3)+'%':money(value,metric==='volume'||metric==='cap');
 }
-function renderStories(card,host,watch){
-  const expanded=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.url));
-  const heading=el('h4','Following '+card.stories.length+(card.stories.length===1?' story':' stories'));
-  host.replaceChildren(heading);
-  if(card.partial)host.append(el('small','Some news sources could not be updated.'));
-  if(!card.stories.length)host.append(el('p','No matching stories found in the past seven days.'));
-  for(const story of card.stories){
-    const group=el('div'),link=storyLink(story);
-    group.append(el('small',story.publisher+' · '+storyTime(story.time)),link);
-    const latest=story.last;
-    group.append(el('p',story.name+' · '+metricLabels[story.metric]+' · '+(latest?metricValue(story.metric,latest.value):'Awaiting observation')));
-    const details=el('details');details.dataset.url=story.url;details.open=expanded.has(story.url);
-    const summary=el('summary',latest?(story.available?'Observed ':'Last available ')+storyTime(latest.time):'Tracking details');
-    details.append(summary);
-    if(story.anchor && latest && ['price','peg'].includes(story.metric)){
-      const price=story.metric==='peg'?1+latest.value/100:latest.value;
-      const change=(price/story.anchor.price-1)*100;
-      group.append(el('p',(change>0?'+':'')+change.toFixed(2)+'% in asset price since the pre-publication sample'));
-      details.append(el('p','Price at or before publication: '+money(story.anchor.price)+' at '+storyTime(story.anchor.time)+'.'));
+const newsSelect=byId('news-category');
+for(const [key,title] of groups)newsSelect.add(new Option(title,key));
+let lastWatch,newsFailed=false;
+function trackingDetails(group,story){
+  const watch=lastWatch;
+  const latest=story.last;
+  const observation=story.name+' · '+metricLabels[story.metric]+' · '+(latest?metricValue(story.metric,latest.value):'Awaiting observation');
+  const details=el('div');details.className='story-observation';
+  const summary=el('strong','Market observations');
+  if(latest)details.append(el('p',(story.available?'Observed ':'Last available ')+storyTime(latest.time)));
+  details.prepend(summary,el('p',observation));
+  if(story.anchor && latest && ['price','peg'].includes(story.metric)){
+    const price=story.metric==='peg'?1+latest.value/100:latest.value;
+    const change=(price/story.anchor.price-1)*100;
+    details.append(el('p',(change>0?'+':'')+change.toFixed(2)+'% in asset price since the pre-publication sample'));
+    details.append(el('p','Price at or before publication: '+money(story.anchor.price)+' at '+storyTime(story.anchor.time)+'.'));
+  }
+  if(story.revised)details.append(el('p','Updated headline observed '+storyTime(story.revised)+'.'));
+  if(story.first && latest){
+    const first=story.first,delta=latest.value-first.value;
+    let change='Waiting for a second observation.';
+    if(latest.time>first.time){
+      if(story.metric==='peg')change='Change since tracking began: '+delta.toFixed(3)+' percentage points.';
+      else if(first.value>0)change='Change since tracking began: '+(delta/first.value*100).toFixed(2)+'%.';
     }
-    if(story.revised)details.append(el('p','Updated headline observed '+storyTime(story.revised)+'.'));
-    if(story.first && latest){
-      const first=story.first,delta=latest.value-first.value;
-      let change='Waiting for a second observation.';
-      if(latest.time>first.time){
-        if(story.metric==='peg')change='Change since tracking began: '+delta.toFixed(3)+' percentage points.';
-        else if(first.value>0)change='Change since tracking began: '+(delta/first.value*100).toFixed(2)+'%.';
-      }
-      details.append(el('p','First tracked: '+metricValue(story.metric,first.value)+' at '+storyTime(first.time)+'. '+change));
-    }
-    details.append(el('p','CoinGecko market data for '+story.coin+'. Last check: '+storyTime(watch.checked)+'.'));
-    group.append(details);
-    if(story.claim){
-      const track=story.claim;
-      const question=el('p',track.status==='pending'?'Volume follow-up due '+storyTime(track.next):
-        'Related market activity · SOL/USDC pool volume');
-      const check=el('a','Explore trading around this story');check.href='/claim?id='+track.id;
-      check.target='_blank';check.rel='noopener';check.className='check-link';
-      group.append(question,check);
-    }
-    host.append(group);
+    details.append(el('p','First tracked: '+metricValue(story.metric,first.value)+' at '+storyTime(first.time)+'. '+change));
+  }
+  details.append(el('p','CoinGecko market data for '+story.coin+'. Last check: '+storyTime(watch.checked)+'.'));
+  group.append(details);
+  if(story.claim){
+    const track=story.claim;
+    const question=el('p',track.status==='pending'?'Volume follow-up due '+storyTime(track.next):
+      'Related market activity · SOL/USDC pool volume');
+    const check=el('a','Explore trading around this story');check.href='/claim?id='+track.id;
+    check.target='_blank';check.rel='noopener';check.className='check-link';
+    group.append(question,check);
   }
 }
+
+let stream,wire={stories:[],checked:null,stale:false},connection='connecting';
+let accepted=null,limit=10;
+const rowNodes=new Map();
+function feedArticles(){
+  const filter=newsSelect.value;
+  const tracked=new Map();
+  for(const [key,card] of Object.entries(lastWatch?.cards||{})){
+    if(filter==='all' || key===filter)for(const story of card.stories)tracked.set(story.url,story);
+  }
+  const ids=filter==='pools'?['solana']:(snapshots.get(filter)?.rows||[]).map(r=>r.id);
+  const stories=new Map(tracked);
+  for(const story of wire.stories){
+    if(filter==='all' || tracked.has(story.url) || story.tags.some(id=>ids.includes(id))){
+      stories.set(story.url,{...tracked.get(story.url),...story});
+    }
+  }
+  return [...stories.values()].sort((a,b)=>b.time-a.time || a.url.localeCompare(b.url));
+}
+function renderNews(force=false){
+  if(byId('news-view').hidden)return;
+  const host=byId('news-body'),stories=feedArticles();
+  const reconnect=connection==='reconnecting',partial=wire.stale || (newsFailed && newsSelect.value!=='all');
+  byId('wire-status').textContent=(reconnect?'Reconnecting':partial?'Update delayed':wire.checked?'Live':'Connecting')+
+    (wire.checked?' · Last checked '+storyTime(wire.checked):'')+' · Checks every minute';
+  const arrived=accepted?stories.filter(s=>!accepted.has(s.url)):[];
+  const reading=host.querySelector('details[open]') || host.contains(document.activeElement) ||
+    host.getBoundingClientRect().top<0;
+  const hold=accepted && accepted.size && !force && reading && arrived.length;
+  const reveal=byId('wire-new');reveal.hidden=!hold;
+  if(hold){reveal.textContent='Show '+arrived.length+' new '+(arrived.length===1?'story':'stories');}
+  else accepted=new Set(stories.map(s=>s.url));
+  const list=stories.filter(s=>accepted.has(s.url)),visible=list.slice(0,limit);
+  byId('wire-more').hidden=list.length<=limit;
+  const keep=new Set(visible.map(s=>s.url));
+  for(const [url,row] of rowNodes)if(!keep.has(url)){row.remove();rowNodes.delete(url);}
+  let prior=null;
+  for(const story of visible){
+    let row=rowNodes.get(story.url);
+    if(!row){
+      row=el('details');row.className='wire-row';row.name='vision-wire-story';
+      const heading=el('summary'),meta=el('small'),title=el('strong'),body=el('div');
+      heading.append(meta,title);row.append(heading,body);rowNodes.set(story.url,row);
+      row.ontoggle=()=>{
+        if(!row.open)return;
+        const item=row.story;
+        body.replaceChildren();
+        if(item.image){
+          const image=el('img');image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';image.src=item.image;
+          image.onerror=()=>image.remove();body.append(image);
+        }
+        const original=el('a','Read at '+item.publisher);original.href=item.url;
+        original.rel='noopener noreferrer';original.target='_blank';body.append(original);
+        if(item.direct)trackingDetails(body,item);
+      };
+    }
+    row.story=story;
+    row.firstChild.firstChild.textContent=story.publisher+' · '+storyTime(story.time);
+    row.firstChild.lastChild.textContent=story.title;
+    const next=prior?prior.nextElementSibling:host.firstElementChild;
+    if(next!==row)host.insertBefore(row,next);
+    prior=row;
+  }
+  let empty=host.querySelector('.wire-empty');
+  if(!visible.length){
+    if(!empty){empty=el('p');empty.className='wire-empty';host.append(empty);}
+    empty.textContent=wire.checked?'No recent headlines for this market.':partial || reconnect?'Headlines temporarily unavailable.':'Checking stories…';
+  }else empty?.remove();
+}
+newsSelect.onchange=()=>{accepted=null;limit=10;renderNews(true);};
+byId('wire-more').onclick=()=>{limit+=10;renderNews();};
+byId('wire-new').onclick=()=>{renderNews(true);const first=byId('news-body').querySelector('summary');first?.focus();};
+function connectWire(){
+  if(stream || document.hidden || byId('news-view').hidden)return;
+  connection='connecting';
+  stream=new EventSource('/api/news-stream');
+  stream.onmessage=e=>{wire=JSON.parse(e.data);connection='open';renderNews();};
+  stream.onerror=()=>{connection='reconnecting';renderNews();};
+}
+function disconnectWire(){stream?.close();stream=null;}
+function setDeskView(news){
+  byId('news-view').hidden=!news;byId('data-view').hidden=news;byId('refresh').hidden=news;
+  byId('show-news').setAttribute('aria-pressed',String(news));
+  byId('show-data').setAttribute('aria-pressed',String(!news));
+  const url=new URL(location.href);
+  if(news){url.searchParams.set('view','news');connectWire();renderNews();}
+  else {url.searchParams.delete('view');disconnectWire();}
+  history.replaceState(null,'',url);
+}
+byId('show-news').onclick=()=>setDeskView(true);
+byId('show-data').onclick=()=>setDeskView(false);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnectWire();else connectWire();});
+setDeskView(new URLSearchParams(location.search).get('view')==='news');
 let storyRequest=false;
 async function readStories(){
   if(storyRequest)return;
@@ -227,20 +315,22 @@ async function readStories(){
       const direction={rose:'rose',fell:'fell',flat:'was unchanged'}[f.status];
       const link=el('a','Check this claim');
       link.href='/claim?id='+f.id+'&v='+f.version;
-      feature.replaceChildren(el('small','Vision · '+storyTime(f.published)),
-        el('h3','Volume '+direction+' across two sampled SOL/USDC pools'),
-        el('p',money(f.before)+' before publication · '+money(f.after)+' after'),link);
-    }
-    for(const [key,card] of Object.entries(watch.cards)){
-      if(cards.has(key))renderStories(card,cards.get(key).stories,watch);
-    }
-  }catch{
-    for(const {stories} of cards.values()){
-      if(!stories.querySelector('h4'))stories.textContent='Story updates unavailable.';
-      else if(!stories.querySelector('.watch-error')){
-        const note=el('p','Showing saved stories. Latest check unavailable.');note.className='watch-error';stories.prepend(note);
+      const labels=el('div');labels.className='window-pair';
+      for(const [label,value,start,end] of [
+        ['3 hours before',f.before,f.window?.beforeStart,f.window?.beforeEnd],
+        ['3 hours after',f.after,f.window?.afterStart,f.window?.afterEnd]]){
+        const period=el('div');period.append(el('small',label),el('strong',money(value,true)));
+        if(start && end)period.append(el('small',windowLabel(start,end)));
+        labels.append(period);
       }
+      feature.replaceChildren(el('h3','Trading volume '+direction+' across two SOL/USDC pools'),
+        el('p',f.articleTime?'Article published '+storyTime(f.articleTime):'Compared around publication.'),labels,link);
     }
+    lastWatch=watch;newsFailed=false;
+    if(!byId('news-view').hidden)renderNews();
+  }catch{
+    newsFailed=true;
+    if(!byId('news-view').hidden)renderNews();
   }finally{storyRequest=false;}
 }
 byId('detail-title').tabIndex=-1;

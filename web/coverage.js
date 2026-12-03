@@ -2,6 +2,13 @@ const make=(tag,text)=>Object.assign(document.createElement(tag),text===undefine
 const date=ms=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(ms)+' UTC';
 const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:7});
 
+const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'UTC'});
+export function windowLabel(start,end){
+  const a=new Date(start*1000),b=new Date(end*1000),first=day.format(a),last=day.format(b);
+  return first+' · '+clock.format(a)+'–'+(first===last?'':last+' · ')+clock.format(b)+' UTC';
+}
+
 // Use the last observed price at or before publication and the next strictly later sample.
 export function bracket(points,time,maxGap){
   const after=points.findIndex(([t])=>t>time);
@@ -22,7 +29,7 @@ export function storyLink(story){
   link.append(make('span',story.title));return link;
 }
 
-export function coverageList(data,{name=data.coin,points,days,onSelect}={}){
+export function coverageList(data,{name=data.coin,points,days,onSelect,collapsed=false}={}){
   const box=make('section');box.className='related-media';
   box.append(make('h4','In the news · '+name));
   const cutoff=Date.parse(data.retrieved)-(days||7)*86400000;
@@ -44,5 +51,7 @@ export function coverageList(data,{name=data.coin,points,days,onSelect}={}){
     box.append(item);
   }
   box.append(make('small','News via CoinGecko · checked '+date(Date.parse(data.retrieved))));
-  return box;
+  if(!collapsed)return box;
+  const drawer=make('details');drawer.className='media-drawer';
+  drawer.append(make('summary','Related headlines · '+shown.length),box);return drawer;
 }
