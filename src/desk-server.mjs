@@ -42,7 +42,7 @@ const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what
 createServer(async (req,res) => {
   const send = (code,type,body) => {
     res.writeHead(code, {'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
-      'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      'Content-Security-Policy':"default-src 'self'; img-src 'self' https://assets.coingecko.com https://coin-images.coingecko.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
     res.end(body);
   };

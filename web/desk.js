@@ -1,4 +1,4 @@
-import {coverageList} from './coverage.js';
+import {coverageList,storyLink} from './coverage.js';
 import {priceExplorer,timeline} from './charts.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
@@ -177,8 +177,7 @@ function renderStories(card,host,watch){
   if(card.partial)host.append(el('small','Some news sources could not be updated.'));
   if(!card.stories.length)host.append(el('p','No matching stories found in the past seven days.'));
   for(const story of card.stories){
-    const group=el('div'),link=el('a',story.title);
-    link.href=story.url;link.target='_blank';link.rel='noopener noreferrer';
+    const group=el('div'),link=storyLink(story);
     group.append(el('small',story.publisher+' · '+storyTime(story.time)),link);
     const latest=story.last;
     group.append(el('p',story.name+' · '+metricLabels[story.metric]+' · '+(latest?metricValue(story.metric,latest.value):'Awaiting observation')));

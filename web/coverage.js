@@ -10,6 +10,18 @@ export function bracket(points,time,maxGap){
   if(points[after][0]-points[before][0]>maxGap)return null;
   return {before,after};
 }
+export function storyLink(story){
+  const link=make('a');link.className='story-link';
+  link.href=story.url;link.target='_blank';link.rel='noopener noreferrer';
+  if(story.image){
+    const image=make('img');
+    image.alt='';image.loading='lazy';image.decoding='async';image.referrerPolicy='no-referrer';
+    image.addEventListener('error',()=>image.remove(),{once:true});
+    image.src=story.image;link.append(image);
+  }
+  link.append(make('span',story.title));return link;
+}
+
 export function coverageList(data,{name=data.coin,points,days,onSelect}={}){
   const box=make('section');box.className='related-media';
   box.append(make('h4','In the news · '+name));
@@ -18,8 +30,7 @@ export function coverageList(data,{name=data.coin,points,days,onSelect}={}){
   if(!shown.length)box.append(make('p','No matching recent headlines returned for this period.'));
   if(shown.length && points)box.append(make('p','Gold triangles mark publication times with nearby prices. Timing alone cannot explain a price move.'));
   for(const story of shown){
-    const item=make('article'), headline=make('a',story.title);
-    headline.href=story.url;headline.target='_blank';headline.rel='noopener noreferrer';
+    const item=make('article'), headline=storyLink(story);
     item.append(make('small',story.publisher+' · '+date(story.time)),headline);
     if(points){
       const match=bracket(points,story.time,days==='1'?15*60000:3*3600000);

@@ -22,3 +22,10 @@ test('publication requires surrounding actual samples within the gap limit',()=>
   for(const t of [99,200,310,700,701])assert.equal(bracket(points,t,120),null);
   assert.equal(bracket([],150,120),null);
 });
+
+test('article thumbnails stay with their source story and missing or invalid images keep the headline readable',async()=>{
+  const urls=['https://assets.coingecko.com/articles/images/1/large/a.?123','https://coin-images.coingecko.com/posts/images/2/large/b.jpg',
+    null,'http://assets.coingecko.com/articles/images/3','https://unrelated.example/articles/images/4','https://user@assets.coingecko.com/articles/images/5','invalid'];
+  const report=await marketNews('bitcoin',async()=>urls.map((image,i)=>({...row,image,url:row.url+i})),now);
+  assert.deepEqual(report.stories.map(s=>[s.url,s.image]),urls.map((image,i)=>[row.url+i,i<2?image:null]));
+});
