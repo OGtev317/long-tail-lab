@@ -1,4 +1,5 @@
 import {DeskScript,Wordmark} from './desk-ui';
+import {NewsDesk} from './news-desk';
 
 export const metadata = {title:'SnarkBytes · Solana Market Desk'};
 
@@ -24,38 +25,7 @@ export default function MarketDeskPage() {
           <div id="quotes" />
         </div>
 
-        <section id="desk" className="terminal" aria-labelledby="desk-title">
-          <div className="term-bar">
-            <h1 id="desk-title">Solana market stories</h1>
-            <p>Pick a headline to see the market around it, what the data supports and the largest trades on Solana.</p>
-          </div>
-          <section id="news-view" className="term-news" aria-labelledby="news-heading">
-            <div className="wire-top">
-              <h2 id="news-heading">Live Solana ecosystem news</h2>
-              <label>Market <select id="news-category"><option value="all">All coverage</option></select></label>
-            </div>
-            <p id="wire-status" role="status">Connecting to CoinGecko…</p>
-            <button id="wire-new" hidden />
-            <div id="news-body" aria-label="Headlines" />
-            <button id="wire-more" hidden>Show older stories</button>
-          </section>
-          <div className="term-main">
-            <section className="term-chart" aria-labelledby="story-pair">
-              <div className="story-head">
-                <h2 id="story-pair">Market around the story</h2>
-                <small id="story-source" />
-              </div>
-              <div id="story-chart" aria-live="polite"><p>Select a headline to see its market.</p></div>
-            </section>
-            <section className="term-tape" aria-labelledby="tape-title">
-              <h2 id="tape-title">Evidence tape · largest Solana trades</h2>
-              <div id="story-tape"><p>Trades appear for SOL stories.</p></div>
-            </section>
-          </div>
-          <aside className="term-facts" aria-label="Selected story">
-            <div id="story-facts"><p>Select a headline to check it.</p></div>
-          </aside>
-        </section>
+        <NewsDesk />
 
         <section id="volume-finding" aria-labelledby="finding-title">
           <h2 id="finding-title">Latest market brief</h2>

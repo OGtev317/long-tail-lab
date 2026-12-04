@@ -24,7 +24,7 @@ const dev = process.argv.includes('--dev');
 const nextApp = next({dev, hostname, port, dir:fileURLToPath(new URL('../',import.meta.url))});
 const renderPage = nextApp.getRequestHandler();
 const browserModules = new Set(['desk.js','claim.js','hour.js','charts.js','coverage.js','follow.js',
-  'pulse.js','pulse-data.js','market-brief.js','headline-facts.js','story-terminal.js']);
+  'pulse.js','pulse-data.js','market-brief.js']);
 const basePolicy = "default-src 'self'; img-src 'self' https://assets.coingecko.com https://coin-images.coingecko.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 const feeds = new Map();
