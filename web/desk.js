@@ -10,6 +10,15 @@ function el(tag,text) {
   if (text !== undefined) node.textContent=text;
   return node;
 }
+// Coin logos arrive with the market list as links to CoinGecko's image host, checked on the server.
+const logos=new Map();
+function coinLogo(url){
+  if(!url)return null;
+  const image=el('img');image.className='coin-logo';image.alt='';image.loading='lazy';image.decoding='async';
+  image.referrerPolicy='no-referrer';image.width=20;image.height=20;image.src=url;image.onerror=()=>image.remove();
+  return image;
+}
+const logoFor=id=>coinLogo(logos.get(id));
 async function request(path) {
   const response=await fetch(path,{headers:{'X-Pool-Brief':'desk'}});
   const result=await response.json();
@@ -32,7 +41,7 @@ function marketsTable(rows) {
   const body=table.createTBody();
   for(const coin of rows) {
     const tr=body.insertRow(),asset=tr.insertCell();
-    asset.append(action(coin.name,'Price of '+coin.id),el('small',coin.symbol));
+    asset.append(...[coinLogo(coin.image)].filter(Boolean),action(coin.name,'Price of '+coin.id),el('small',coin.symbol));
     tr.insertCell().textContent=money(coin.price);
     const change=tr.insertCell();
     change.textContent=coin.change===null?'Unavailable':(coin.change>0?'+':'')+coin.change.toFixed(2)+'%';
@@ -142,6 +151,7 @@ function renderCard(key){
   for(const [i,row] of rows.entries()){
     const value=values[i],line=el('div');line.className='mini-row';
     const name=el('span',row.name),amount=el('strong',pool?money(value,true):value===null?'Unavailable':(value>0?'+':'')+value.toFixed(2)+'%');
+    const mark=pool?null:coinLogo(row.image);if(mark)name.prepend(mark);
     if(!pool && value!==null) amount.className=value>0?'gain':value<0?'loss':'';
     line.append(name,amount);
     if(Number.isFinite(value) && max>0){
@@ -234,7 +244,12 @@ function selectStory(story,user=false){
   const q=new URLSearchParams({url:story.url,title:story.title,time:story.time});
   const card=el('div');card.className='story-card';
   const original=el('a','Read at '+story.publisher);original.href=story.url;original.rel='noopener noreferrer';original.target='_blank';
-  card.append(el('small',story.publisher+' · '+storyTime(story.time)),el('h3',story.title),original);
+  card.append(el('small',story.publisher+' · '+storyTime(story.time)),el('h3',story.title));
+  if(story.image){
+    const thumb=el('img');thumb.className='story-thumb';thumb.alt='';thumb.loading='lazy';thumb.referrerPolicy='no-referrer';
+    thumb.src=story.image;thumb.onerror=()=>thumb.remove();card.append(thumb);
+  }
+  card.append(original);
   const moves=el('section');moves.className='story-moves';moves.append(el('p','Measuring the move around publication…'));
   const facts=el('section');facts.className='headline-facts';
   const notice=el('p','Checking headline…');notice.setAttribute('role','status');facts.append(notice);
@@ -267,7 +282,9 @@ function selectStory(story,user=false){
         markDelay();
         return;
       }
-      byId('story-pair').textContent=report.market.label;
+      const marks=el('span');marks.className='pair-logos';
+      marks.append(...(pool?['solana','usd-coin']:[report.asset.id]).map(logoFor).filter(Boolean));
+      byId('story-pair').replaceChildren(...(marks.childElementCount?[marks]:[]),document.createTextNode(report.market.label));
       byId('story-source').textContent=(pool?'Solana on-chain · 5-minute candles':'Global aggregate')+
         ' · Checked '+storyTime(report.retrieved);
       chartLifecycle?.abort();
@@ -320,7 +337,12 @@ function renderNews(force=false){
     }
     row.story=story;
     row.setAttribute('aria-pressed',String(story.url===selected?.url));
-    row.firstChild.textContent=story.publisher+' · '+storyTime(story.time);
+    const marked=[...new Set([...(story.tags??[]),...(story.coin?[story.coin]:[])])].filter(id=>logos.has(id)).slice(0,3);
+    const metaKey=marked.join(',')+'|'+story.publisher+'|'+story.time;
+    if(row.metaKey!==metaKey){
+      row.metaKey=metaKey;
+      row.firstChild.replaceChildren(...marked.map(logoFor),document.createTextNode(story.publisher+' · '+storyTime(story.time)));
+    }
     row.lastChild.textContent=story.title;
     const next=prior?prior.nextElementSibling:host.firstElementChild;
     if(next!==row)host.insertBefore(row,next);
@@ -448,6 +470,9 @@ async function showSolChart(){
 for(const button of document.querySelectorAll('[data-sol-days]'))button.onclick=()=>{solPeriod=button.dataset.solDays;showSolChart();};
 showSolChart();
 function showQuotes(data){
+  let added=false;
+  for(const [id,url] of Object.entries(data.logos ?? {}))if(logos.get(id)!==url){logos.set(id,url);added=true;}
+  if(added)renderNews();
   const sol=data.rows.find(row=>row.id==='solana');
   if(sol){
     byId('sol-price').textContent=money(sol.price);
@@ -466,7 +491,8 @@ function showQuotes(data){
   for(const row of data.rows.filter(r=>Number.isFinite(r.price)).slice(0,6)){
     const button=action('', 'Price of '+row.id);
     button.setAttribute('aria-label','Ask SnarkBytes for the price of '+row.name);
-    button.append(el('small',row.symbol),el('b',money(row.price)));
+    const symbol=el('small',row.symbol),mark=coinLogo(row.image);if(mark)symbol.prepend(mark);
+    button.append(symbol,el('b',money(row.price)));
     group.append(button);
   }
   if(!group.childElementCount){quotes.textContent='No price observations available.';return;}

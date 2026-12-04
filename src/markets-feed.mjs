@@ -10,6 +10,18 @@ export function assetInCatalog(catalog,id,{allowTicker=false}={}){
   return matches[0] ?? null;
 }
 
+// Coin logos stay links to CoinGecko's image host, never copies. The small variant is enough for an icon,
+// and anything that is not a CoinGecko coin image is dropped.
+const logoHosts = new Set(['coin-images.coingecko.com','assets.coingecko.com']);
+export function logoUrl(value) {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || !logoHosts.has(url.hostname) || url.port || url.username || url.password ||
+      !/^\/coins\/images\/\d+\/(?:thumb|small|large)\/[^/]+$/.test(url.pathname)) return null;
+  url.pathname = url.pathname.replace(/\/(?:thumb|large)\//, '/small/');
+  return url.href;
+}
+
 const groups = new Map([
   ['coins', ['Solana ecosystem', 'solana-ecosystem']],
   ['movers', ['Biggest ecosystem moves', 'solana-ecosystem']]
@@ -33,12 +45,14 @@ export async function marketView(view, read) {
   if (!Array.isArray(data)) throw Error('CoinGecko returned an unreadable market list.');
   const number = (n, signed=false) => Number.isFinite(n) && (signed || n>=0) ? n : null;
   let rows = data.slice(0,100).filter(r => isCoinId(r?.id) && typeof r.name==='string').map(r => ({
-    id:r.id, name:r.name, symbol:String(r.symbol ?? '').toUpperCase(), price:number(r.current_price),
+    id:r.id, name:r.name, symbol:String(r.symbol ?? '').toUpperCase(), image:logoUrl(r.image), price:number(r.current_price),
     change:number(r.price_change_percentage_24h,true), volume:number(r.total_volume), cap:number(r.market_cap)
   }));
   const assets = rows.map(({id,name,symbol})=>({id,name,symbol}));
+  // Logos travel beside the asset list, not in it: the list scopes requests and names saved reports.
+  const logos = Object.fromEntries(rows.filter(row=>row.image).map(row=>[row.id,row.image]));
   if (movers) rows=rows.filter(r=>r.change!==null).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
-  return {title, rows:rows.slice(0,8), assets, detail:movers
+  return {title, rows:rows.slice(0,8), assets, logos, detail:movers
     ? 'Largest absolute 24-hour price changes among the top 100 Solana ecosystem coins by market cap.'
     : 'CoinGecko Solana ecosystem category, ranked by market cap. USD prices, change and volume are global aggregates across markets. Change and volume cover the last 24 hours.', sources:[path]};
 }

@@ -22,3 +22,15 @@ test('a failed ecosystem list is unavailable (null), never an empty list',async(
   assert.deepEqual(await listedAssets(async view=>{assert.equal(view,'coins');return {assets:[asset]};}),[asset]);
   assert.equal(await listedAssets(async()=>{throw Error('CoinGecko returned HTTP 429.');}),null);
 });
+test('coin logos stay CoinGecko image links and stay out of the asset list',async()=>{
+  const logo='https://coin-images.coingecko.com/coins/images/4128/large/solana.png?1718769756';
+  const view=await marketView('coins',async()=>[{id:'solana',name:'Solana',symbol:'sol',image:logo},
+    ...['http://coin-images.coingecko.com/coins/images/1/large/a.png','https://evil.example/coins/images/2/large/b.png',
+      'https://user@coin-images.coingecko.com/coins/images/3/large/c.png','https://coin-images.coingecko.com/markets/images/4/large/d.png',
+      'https://coin-images.coingecko.com:8443/coins/images/5/large/e.png','not a url',null]
+      .map((image,i)=>({id:'coin-'+i,name:'Coin '+i,symbol:'c'+i,image}))]);
+  assert.deepEqual(view.logos,{solana:'https://coin-images.coingecko.com/coins/images/4128/small/solana.png?1718769756'});
+  assert.equal(view.rows[0].image,view.logos.solana);
+  assert.ok(view.rows.slice(1).every(row=>row.image===null));
+  assert.deepEqual(view.assets[0],{id:'solana',name:'Solana',symbol:'SOL'});
+});
