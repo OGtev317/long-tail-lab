@@ -60,22 +60,26 @@ test('only measured edition hours can fetch, concurrent reads coalesce and saved
   desk=createTradeDesk({directory,claims,read});
   const r=await desk.inspect(params);assert.equal(r.summary.difference,0);assert.equal(reads,1);
   await assert.rejects(desk.transaction(params),RangeError);
-  params.set('signature',sig);assert.equal((await desk.transaction(params)).pool,pool);
+  params.set('signature',sig);assert.equal((await desk.transaction(params)).hour,hour);
 });
 
 test('finality check validates the requested signature, result, slot and account evidence independently',async()=>{
   const trade={signature:sig,slot:17};
-  const tx={slot:17,transaction:{signatures:[sig],message:{instructions:[]}},meta:{err:null,
+  const tx={slot:17,blockTime:hour,transaction:{signatures:[sig],message:{instructions:[]}},meta:{err:null,
     innerInstructions:[{instructions:[{accounts:[pool]}]}],preTokenBalances:[{mint:sol}],postTokenBalances:[{mint:usdc}]}};
-  const check=async result=>finalizedTransaction({trade,pool},async(url,opts)=>{
+  const check=async result=>finalizedTransaction({trade,pool,hour},async(url,opts)=>{
     const q=JSON.parse(opts.body);
     assert.equal(new URL(url).protocol,'https:');assert.equal(q.method,'getTransaction');
     assert.deepEqual(q.params,[sig,{commitment:'finalized',encoding:'jsonParsed',maxSupportedTransactionVersion:1}]);
     return Response.json({id:1,jsonrpc:'2.0',result});
   });
-  assert.deepEqual(await check(tx),{status:'finalized-success',slot:17,slotMatches:true,poolInInstructions:true,bothMints:true});
+  assert.deepEqual(await check(tx),{status:'finalized-success',slot:17,blockTime:hour,hourStatus:'inside',slotMatches:true,poolInInstructions:true,bothMints:true});
+  for(const [blockTime,status] of [[hour-1,'outside'],[hour+3599,'inside'],[hour+3600,'outside'],[null,'unavailable']]){
+    const checked=await check({...tx,blockTime});
+    assert.deepEqual([checked.blockTime,checked.hourStatus,checked.status],[blockTime,status,'finalized-success']);
+  }
   assert.deepEqual(await check(null),{status:'unavailable'});
   const other=structuredClone(tx);other.slot++;other.meta.err={custom:1};other.meta.innerInstructions=[];other.meta.postTokenBalances=[];
-  assert.deepEqual(await check(other),{status:'finalized-failure',slot:18,slotMatches:false,poolInInstructions:false,bothMints:false});
+  assert.deepEqual(await check(other),{status:'finalized-failure',slot:18,blockTime:hour,hourStatus:'inside',slotMatches:false,poolInInstructions:false,bothMints:false});
   tx.transaction.signatures=['unrelated'];await assert.rejects(check(tx));
 });

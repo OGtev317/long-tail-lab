@@ -22,8 +22,10 @@ function checkButton(row){
       const q=new URLSearchParams(params);q.set('signature',row.signature);
       const tx=await request('/api/hour-tx',q);
       if(tx.status==='unavailable'){text.textContent='The RPC returned no finalized transaction.';return;}
+      const block=tx.blockTime===null?' Solana block time unavailable.':
+        ' Solana block time '+utc(tx.blockTime*1000)+' · '+(tx.hourStatus==='inside'?'Inside chart hour.':'Outside chart hour.');
       text.textContent=(tx.status==='finalized-success'?'Finalized successfully':'Finalized with an execution error')+
-        ' at slot '+tx.slot+'. '+(tx.slotMatches?'Slot matches CoinGecko.':'Slot differs from CoinGecko.')+
+        ' at slot '+tx.slot+'. '+(tx.slotMatches?'Slot matches CoinGecko.':'Slot differs from CoinGecko.')+block+
         ' Pool in listed instruction accounts: '+(tx.poolInInstructions?'yes':'unconfirmed')+
         '. Both mints in transaction balance records: '+(tx.bothMints?'yes':'unconfirmed')+'.';
     }catch{text.textContent='Solana RPC unavailable. You can retry or open Explorer.';}

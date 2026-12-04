@@ -91,13 +91,13 @@ export function createTradeDesk({directory,claims,read}){
       const t=target(params),record=await saved(t.file);
       const trade=record?.trades.find(row=>row.signature===params.get('signature'));
       if(!trade)throw RangeError('Choose a transaction from a complete inspection.');
-      return {trade,pool:t.pool};
+      return {trade,pool:t.pool,hour:t.hour};
     }
   };
 }
 
 // Finality is requested explicitly. Account references and balance metadata do not establish trader intent.
-export async function finalizedTransaction({trade,pool},fetcher=fetch){
+export async function finalizedTransaction({trade,pool,hour},fetcher=fetch){
   const request={jsonrpc:'2.0',id:1,method:'getTransaction',params:[trade.signature,
     {commitment:'finalized',encoding:'jsonParsed',maxSupportedTransactionVersion:1}]};
   const response=await fetcher('https://api.mainnet.solana.com',{method:'POST',redirect:'error',
@@ -112,7 +112,9 @@ export async function finalizedTransaction({trade,pool},fetcher=fetch){
   const message=tx.transaction.message;
   const balances=[...(tx.meta.preTokenBalances??[]),...(tx.meta.postTokenBalances??[])];
   const instructions=[...(message?.instructions??[]),...(tx.meta.innerInstructions??[]).flatMap(g=>g.instructions??[])];
-  return {status:tx.meta.err===null?'finalized-success':'finalized-failure',slot:tx.slot,
+  const blockTime=Number.isSafeInteger(tx.blockTime) && Math.abs(tx.blockTime)<=8.64e12 ? tx.blockTime : null;
+  const hourStatus=blockTime===null?'unavailable':blockTime>=hour && blockTime<hour+3600?'inside':'outside';
+  return {status:tx.meta.err===null?'finalized-success':'finalized-failure',slot:tx.slot,blockTime,hourStatus,
     slotMatches:trade.slot===tx.slot,
     poolInInstructions:instructions.some(i=>i.accounts?.includes(pool)),
     bothMints:balances.some(b=>b.mint===sol)&&balances.some(b=>b.mint===usdc)};
