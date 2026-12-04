@@ -53,7 +53,7 @@
 @media (prefers-reduced-motion:reduce){.market-home #follow-cards .follow-card.ticket{transition:none}.market-home #follow-cards .follow-card.ticket:hover{transform:none}}
 
 /* The follow-up page uses the same identity. */
-body.follow-page{background:var(--v-paper);color:var(--v-ink)}
+.follow-page{min-height:100vh;background:var(--v-paper);color:var(--v-ink)}
 .follow-page header{border-color:var(--v-line)}
 .follow-page header>a:not(.wordmark){color:var(--v-deep);font-weight:650}
 .follow-page h1{font:700 clamp(2rem,5vw,3rem)/1.08 Georgia,serif;letter-spacing:-.035em}

@@ -164,6 +164,7 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 
 /* Market overview */
 .market-home{--ink:#e9f2ed;--muted:#adbbb3;--line:#2d3c35;--paper:#0e1713;--pine:#45e6aa;background:var(--paper);color:var(--ink)}
+.market-home{min-height:100vh}
 .market-home main{max-width:82rem}
 .market-home header b,.market-home h1,.market-home h2,.market-home h3{font-family:"Inter",system-ui,sans-serif;letter-spacing:-.035em}
 .market-home header{border-color:var(--line)}

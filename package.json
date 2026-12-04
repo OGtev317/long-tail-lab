@@ -10,6 +10,13 @@
     "demo": "node src/run.mjs demo",
     "live": "node --env-file-if-exists=.env src/run.mjs live",
     "test": "node --test",
-    "start": "node --env-file-if-exists=.env src/desk-server.mjs"
+    "start": "node --env-file-if-exists=.env src/desk-server.mjs",
+    "dev": "node --env-file-if-exists=.env src/desk-server.mjs --dev",
+    "build": "next build"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

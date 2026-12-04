@@ -27,7 +27,17 @@ Pool Brief, the repository's first tool, answers a question a writer can check b
 
 ## Open the live market desk
 
-With Node 22.9+ and your CoinGecko Pro/Analyst key in the local `.env` (see `.env.example`), run `npm start` and open <http://127.0.0.1:4367>. The server binds to loopback and keeps the key server-side.
+The market desk, saved brief and hourly inspection are Next.js App Router pages. The same local Node process serves the market API, streams news and runs scheduled checks.
+
+Use Node 22.9+ and put your CoinGecko Pro/Analyst key in the local `.env` (see `.env.example`). From the repo root run:
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open <http://127.0.0.1:4367>. For local development, run `npm run dev` after `npm ci`. The server binds to loopback and keeps the key server-side.
 
 **News desk.** The page opens on a terminal. Live Solana headlines are on the left, newest first, and the newest is selected. The middle charts the selected story's market from six hours before publication to six hours after it. A SOL story gets five-minute candles from the deepest SOL/USDC pool on Solana, chosen from the same pool listing the scheduled checks read. Another asset gets its global price, labelled as not a Solana pool. The story is pinned at its publication minute, and the three hours either side are shaded.
 

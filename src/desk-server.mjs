@@ -1,4 +1,7 @@
+import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
+import {fileURLToPath} from 'node:url';
+import next from 'next';
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {createTradeDesk,finalizedTransaction} from './hour-trades.mjs';
 import {createClaimDesk} from './claim-desk.mjs';
@@ -13,13 +16,17 @@ import {answer,scopeMessage} from './desk.mjs';
 import {priceHistory} from './price-history.mjs';
 import {assetInCatalog,listedAssets,marketView} from './markets-feed.mjs';
 
+const hostname = '127.0.0.1';
 const port = Number(process.env.PORT || 4367);
-const origin = 'http://127.0.0.1:'+port;
+const origin = 'http://'+hostname+':'+port;
 const read = provider(process.env.COINGECKO_API_KEY);
-const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']],['/follow.css',['follow.css','text/css']],['/follow.js',['follow.js','text/javascript']]]);
-assets.set('/market-brief.js',['market-brief.js','text/javascript']);
-assets.set('/headline-facts.js',['headline-facts.js','text/javascript']);
-assets.set('/story-terminal.js',['story-terminal.js','text/javascript']);
+const dev = process.argv.includes('--dev');
+const nextApp = next({dev, hostname, port, dir:fileURLToPath(new URL('../',import.meta.url))});
+const renderPage = nextApp.getRequestHandler();
+const browserModules = new Set(['desk.js','claim.js','hour.js','charts.js','coverage.js','follow.js',
+  'pulse.js','pulse-data.js','market-brief.js','headline-facts.js','story-terminal.js']);
+const basePolicy = "default-src 'self'; img-src 'self' https://assets.coingecko.com https://coin-images.coingecko.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
 const feeds = new Map();
 
 function today(view) {
@@ -61,18 +68,34 @@ const watcher=createWatcher({feed:today,read,loadAssets,initial,save:async snaps
 function tick(){watcher.tick().then(snapshot=>claims.tick(Object.values(snapshot.cards).flatMap(card=>card.stories))).catch(()=>console.error('Story tracker could not complete its local update.'));}
 const chatViews=new Map([['top coins','coins'],['biggest moves','movers'],["what’s moving",'movers'],["what's moving",'movers'],['what is moving','movers'],['solana pools','pools'],['trending solana pools','pools']]);
 
+await nextApp.prepare();
 createServer(async (req,res) => {
   const send = (code,type,body) => {
     res.writeHead(code, {'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
-      'Content-Security-Policy':"default-src 'self'; img-src 'self' https://assets.coingecko.com https://coin-images.coingecko.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      'Content-Security-Policy':basePolicy,
       'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
     res.end(body);
   };
   try {
-    if (req.headers.host !== '127.0.0.1:'+port || req.method !== 'GET') return send(403,'text/plain','Local requests only.');
+    if (req.headers.host !== hostname+':'+port || req.method !== 'GET') return send(403,'text/plain','Local requests only.');
     const url = new URL(req.url,origin);
-    const asset = assets.get(url.pathname);
-    if (asset) return send(200,asset[1],await readFile(new URL('../web/'+asset[0],import.meta.url)));
+    const module = url.pathname.slice(1);
+    if (browserModules.has(module)) {
+      return send(200,'text/javascript',await readFile(new URL('../web/'+module,import.meta.url)));
+    }
+    if (!url.pathname.startsWith('/api/')) {
+      const nonce = randomBytes(18).toString('base64');
+      const scriptSource = "'self' 'nonce-"+nonce+"'"+(dev?" 'unsafe-eval'":"");
+      const styleSource = "'self' "+(dev?"'unsafe-inline'":"'nonce-"+nonce+"'");
+      const policy = basePolicy+"; script-src "+scriptSource+"; style-src "+styleSource;
+      // Next uses the request policy to nonce its generated scripts and styles.
+      req.headers['content-security-policy'] = policy;
+      req.headers['x-nonce'] = nonce;
+      res.setHeader('Content-Security-Policy',policy);
+      res.setHeader('X-Content-Type-Options','nosniff');
+      res.setHeader('Referrer-Policy','no-referrer');
+      return await renderPage(req,res);
+    }
     if (url.pathname === '/api/news-stream') {
       const sameSite=req.headers['sec-fetch-site']==='same-origin' || req.headers['x-pool-brief']==='desk';
       if(!sameSite || (req.headers.origin && req.headers.origin!==origin))return send(403,'text/plain','Open the local dashboard.');
@@ -145,11 +168,15 @@ createServer(async (req,res) => {
     const result = await answer(question,read,Date.now(),url.searchParams.get('coin'),assetFor);
     send(200,'application/json',JSON.stringify({...result, retrieved:result.sources.length ? new Date().toISOString() : null}));
   } catch (error) {
+    if (res.headersSent) {
+      if (!res.writableEnded) res.end();
+      return;
+    }
     if (error instanceof RangeError) return send(400,'application/json',JSON.stringify({error:error.message}));
     const detail = error.message.startsWith('CoinGecko ') ? error.message : 'The request could not be completed.';
     send(502,'application/json',JSON.stringify({error:detail}));
   }
-}).listen(port,'127.0.0.1',()=>{
+}).listen(port,hostname,()=>{
   console.log('SnarkBytes · Solana Market Desk is available at '+origin);
   tick();setInterval(tick,60_000).unref();
   setInterval(()=>newsWire.check(),5000).unref();
