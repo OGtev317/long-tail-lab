@@ -264,3 +264,78 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .headline-facts summary::after,.wire-observations summary::after{content:none}
 .headline-facts code{display:block;margin:.25rem 0}
 .fact-reaction,.fact-about{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.6rem}
+
+/* News-first terminal: headlines, the selected story's market, its checks and the largest trades on Solana. */
+.market-home .terminal{--t-bg:#0d1a2b;--t-panel:#122239;--t-line:#24385a;--t-ink:#e8eef7;--t-muted:#a7b8cf;--t-accent:#ff7a45;
+  --ink:#e8eef7;--muted:#a7b8cf;--line:#24385a;--w:min(92rem,100vw - 3rem);
+  width:var(--w);margin:1rem 0 2rem calc(50% - var(--w)/2);padding:.9rem;border-radius:1rem;background:var(--t-bg);color:var(--t-ink);
+  display:grid;gap:.75rem;grid-template-columns:minmax(15rem,17rem) minmax(0,1fr) minmax(17rem,21rem);
+  grid-template-areas:"bar bar bar" "news main facts";align-items:start}
+.term-bar{grid-area:bar;display:flex;align-items:baseline;gap:.3rem 1rem;flex-wrap:wrap}
+.market-home .terminal h1{font:700 clamp(1.35rem,2.4vw,1.75rem)/1.15 Georgia,serif;letter-spacing:-.02em;color:#fff;margin:0}
+.term-bar p{color:var(--t-muted);font-size:.9rem}
+.market-home .terminal h2{font:700 1rem/1.3 "Inter",system-ui,sans-serif;letter-spacing:0;color:#fff;margin:0}
+.market-home .terminal h3{font:700 1.1rem/1.3 Georgia,serif;letter-spacing:-.01em;color:#fff;margin:.25rem 0 .4rem}
+.market-home .terminal h4{font:700 .82rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:.06em;color:#ffb18f;margin:0 0 .5rem}
+.market-home .terminal #news-view,.term-chart,.term-facts,.term-tape{min-width:0;background:var(--t-panel);border:1px solid var(--t-line);border-radius:.7rem;padding:.8rem;color:var(--t-ink)}
+.market-home .terminal #news-view{grid-area:news;margin:0;max-width:none}
+.term-main{grid-area:main;display:flex;flex-direction:column;gap:.75rem;min-width:0}
+.term-chart{grid-area:chart}.term-facts{grid-area:facts}.term-tape{grid-area:tape}
+.market-home .terminal button,.market-home .terminal select{background:#1a2d48;color:var(--t-ink);border-color:#2f4a70}
+.market-home .terminal button:hover{border-color:var(--t-accent)}
+.market-home .terminal a{color:#ffd2bd;text-underline-offset:.15em}
+.market-home .terminal small{color:var(--t-muted)}
+.market-home .terminal #news-view .wire-top label{font-size:.78rem;color:var(--t-muted)}
+.market-home .terminal #wire-status{font-size:.78rem;color:var(--t-muted);margin:.35rem 0}
+.market-home .terminal #wire-new{background:var(--t-accent);color:#1b0d05;border-color:var(--t-accent)}
+.market-home .terminal #news-body{max-height:min(44rem,70vh);overflow-y:auto;margin:.4rem 0;padding:0;border:0;border-top:1px solid var(--t-line)}
+.market-home .terminal .news-row{display:block;width:100%;margin:0;padding:.6rem .55rem;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--t-line);border-radius:0}
+.market-home .terminal .news-row:hover{background:#172a44}
+.market-home .terminal .news-row[aria-pressed=true]{background:#1d3352;box-shadow:inset 3px 0 0 var(--t-accent)}
+.news-row small{display:block;font-size:.74rem}
+.news-row strong{display:block;font:600 .92rem/1.3 "Inter",system-ui,sans-serif;color:var(--t-ink);overflow-wrap:anywhere}
+.wire-empty{color:var(--t-muted);font-size:.88rem;padding:.6rem 0}
+.story-head{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem .8rem;flex-wrap:wrap;margin-bottom:.4rem}
+.story-head small{font:500 .78rem ui-monospace,SFMono-Regular,Menlo,monospace}
+.story-chart canvas{display:block;width:100%;border-radius:.5rem;background:#0b1626;touch-action:pan-y;cursor:crosshair}
+.chart-readout{font:500 .78rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t-muted);min-height:2.8em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.story-chart input[type=range]{width:100%;margin:.5rem 0 0;accent-color:var(--t-accent)}
+.story-card small{display:block;font-size:.78rem}
+.story-card a{display:inline-block;font-size:.85rem;font-weight:650}
+.story-moves{border-top:1px solid var(--t-line);margin-top:.8rem;padding-top:.7rem}
+.story-moves dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .8rem;margin:.6rem 0;align-items:baseline}
+.story-moves dt{font-size:.88rem}.story-moves dt small{display:block;font-size:.74rem}
+.story-moves dd{margin:0;font:700 1rem ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;text-align:right}
+.story-moves>small{display:block;font-size:.74rem;line-height:1.4}
+.lead-chip{display:inline-block;margin:.1rem 0;padding:.2rem .6rem;border-radius:1rem;background:#1f3556;color:#cfe0f5;font-size:.82rem;font-weight:700}
+.lead-chip.early{background:#4a2414;color:#ffc2a6}
+.market-home .terminal .headline-facts{margin:.8rem 0 0;padding:.7rem 0 0;border:0;border-top:1px solid var(--t-line);border-radius:0}
+.market-home .terminal .wire-observations{margin-top:.6rem}
+.market-home .terminal .story-observation{border-color:var(--t-line)}
+.term-tape>h2{margin-bottom:.4rem}
+.term-tape p{font-size:.85rem;color:var(--t-muted);margin:.2rem 0 .5rem}
+.market-home .terminal .term-tape table{font-size:.84rem}
+.market-home .terminal .term-tape th{color:var(--t-muted)}
+.market-home .terminal .term-tape td,.market-home .terminal .term-tape th{border-color:var(--t-line);padding:.45rem .5rem}
+.market-home .terminal .term-tape th:last-child,.market-home .terminal .term-tape td:last-child{display:table-cell}
+.term-tape .buy{color:#2ebd85}.term-tape .sell{color:#f6465d}
+.market-home .market-hero .market-side{margin:0}
+.market-home .market-hero{grid-template-columns:minmax(0,1.5fr) minmax(17rem,1fr)}
+@media(max-width:62rem){
+  .market-home .terminal{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "news" "chart" "facts" "tape";padding:.6rem;gap:.6rem}
+  .term-main{display:contents}
+  .market-home .terminal #news-body{max-height:22rem}
+}
+@media(max-width:36rem){.market-home .terminal #news-view,.term-chart,.term-facts,.term-tape{padding:.65rem}.term-bar p{font-size:.84rem}}
+/* On phones each trade is two lines: when and how big, then what and where to verify it. */
+@media(max-width:36rem){
+  .market-home .terminal .term-tape thead{display:none}
+  .market-home .terminal .term-tape table,.market-home .terminal .term-tape tbody{display:block}
+  .market-home .terminal .term-tape tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.15rem .6rem;padding:.5rem 0;border-bottom:1px solid var(--t-line)}
+  .market-home .terminal .term-tape td{display:block;padding:0;border:0;text-align:left;white-space:normal}
+  .market-home .terminal .term-tape td:nth-child(1){grid-area:1/1}
+  .market-home .terminal .term-tape td:nth-child(2){grid-area:1/2;color:var(--t-muted)}
+  .market-home .terminal .term-tape td:nth-child(4){grid-area:1/3;text-align:right;font-weight:700}
+  .market-home .terminal .term-tape td:nth-child(3){grid-area:2/1/3/3}
+  .market-home .terminal .term-tape td:nth-child(5){grid-area:2/3;text-align:right;display:block}
+}

@@ -3,6 +3,7 @@ import {timeline} from './charts.js';
 import {renderFollow,promiseStrip} from './follow.js';
 import {marketBrief,citation} from './market-brief.js';
 import {renderHeadlineFacts,renderReaction} from './headline-facts.js';
+import {storyChart,renderMoves,renderTape} from './story-terminal.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
   const node=document.createElement(tag);
@@ -204,7 +205,7 @@ function trackingDetails(group,story){
 }
 
 let stream,wire={stories:[],checked:null,stale:false},connection='connecting';
-let accepted=null,limit=10;
+let accepted=null,limit=matchMedia('(max-width: 40rem)').matches?5:12,selected=null,shown=0;
 const rowNodes=new Map();
 function feedArticles(){
   const filter=newsSelect.value;
@@ -223,58 +224,57 @@ function feedArticles(){
   }
   return [...stories.values()].sort((a,b)=>b.time-a.time || a.url.localeCompare(b.url));
 }
-function openNewsStory(row,body){
-  const item=row.story;
-  body.replaceChildren();
-  if(item.image){
-    const image=el('img');image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';image.src=item.image;
-    image.onerror=()=>image.remove();body.append(image);
-  }
-  const original=el('a','Read at '+item.publisher);original.href=item.url;
-  original.rel='noopener noreferrer';original.target='_blank';body.append(original);
-
+// The selected headline fills the terminal: its market in the middle, the move around it and the
+// headline check on the right, and the largest Solana trades below. Only the latest selection renders.
+function selectStory(story,user=false){
+  selected=story;
+  const version=++shown,current=()=>version===shown;
+  for(const [url,row] of rowNodes)row.setAttribute('aria-pressed',String(url===story.url));
+  const q=new URLSearchParams({url:story.url,title:story.title,time:story.time});
+  const card=el('div');card.className='story-card';
+  const original=el('a','Read at '+story.publisher);original.href=story.url;original.rel='noopener noreferrer';original.target='_blank';
+  card.append(el('small',story.publisher+' · '+storyTime(story.time)),el('h3',story.title),original);
+  const moves=el('section');moves.className='story-moves';moves.append(el('p','Measuring the move around publication…'));
   const facts=el('section');facts.className='headline-facts';
   const notice=el('p','Checking headline…');notice.setAttribute('role','status');facts.append(notice);
-  body.append(facts);
-  const q=new URLSearchParams({url:item.url,title:item.title,time:item.time});
-  const current=()=>row.open && facts.isConnected && row.story.title===item.title && row.story.time===item.time;
-  request('/api/headline-facts?'+q).then(report=>{
-    if(current())renderHeadlineFacts(facts,report,row.story.claim);
-  }).catch(error=>{
+  byId('story-facts').replaceChildren(card,moves,facts);
+  if(story.direct){
+    const more=el('details');more.className='wire-observations';more.append(el('summary','Market observations'));
+    more.ontoggle=()=>{if(more.open && more.children.length===1)trackingDetails(more,story);};
+    byId('story-facts').append(more);
+  }
+  request('/api/headline-facts?'+q).then(report=>{if(current())renderHeadlineFacts(facts,report,story.claim);}).catch(error=>{
     if(!current())return;
     notice.textContent=error.message;
-    const retry=el('button','Retry headline check');
-    retry.onclick=()=>openNewsStory(row,body);facts.append(retry);
+    const retry=el('button','Retry headline check');retry.onclick=()=>selectStory(selected);facts.append(retry);
   });
-
-  if(!item.direct)return;
-  const more=el('details');more.className='wire-observations';
-  more.append(el('summary','Market observations and chart'));body.append(more);
-  more.ontoggle=()=>{
-    if(!more.open || more.children.length>1)return;
-    trackingDetails(more,item);
-    const chart=el('section');chart.className='story-price';
-    chart.append(el('strong',item.name+' price around publication'),el('p','Loading price history…'));more.append(chart);
-    request('/api/history?'+new URLSearchParams({coin:item.coin,days:'7'})).then(data=>{
-      if(!current())return;
-      const points=data.points.filter(([time])=>Math.abs(time-item.time)<=12*3600000);
-      chart.replaceChildren(el('strong',item.name+' price · 12 hours before and after publication'));
-      if(points.length<2){chart.append(el('p','Price observations around publication are unavailable.'));return;}
-      chart.append(el('p','Article published '+storyTime(item.time)+'. Times shown in UTC. Price movement alone does not establish a cause.'),
-        timeline(points,{gapMs:3*3600000}));
-    }).catch(()=>{if(current())chart.replaceChildren(el('p','Price history is unavailable.'));});
-  };
+  byId('story-pair').textContent='Market around the story';byId('story-source').textContent='Loading…';
+  byId('story-chart').replaceChildren(el('p','Loading the market around publication…'));
+  byId('story-tape').replaceChildren(el('p','Loading trades…'));
+  request('/api/story-chart?'+q).then(report=>{
+    if(!current())return;
+    byId('story-pair').textContent=report.market.label;
+    byId('story-source').textContent=report.market.kind==='pool'?'Solana on-chain · 5-minute candles':'Global aggregate · not a Solana pool';
+    byId('story-chart').replaceChildren(storyChart(report));
+    renderMoves(moves,report);renderTape(byId('story-tape'),report);
+  }).catch(error=>{
+    if(!current())return;
+    byId('story-source').textContent='';
+    byId('story-chart').replaceChildren(el('p',error.message));
+    moves.replaceChildren(el('p','The move around publication is unavailable.'));
+    byId('story-tape').replaceChildren();
+  });
+  if(user && matchMedia('(max-width: 62rem)').matches)byId('story-pair').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 function renderNews(force=false){
-
   const host=byId('news-body'),stories=feedArticles();
   const reconnect=connection==='reconnecting',partial=wire.stale || (newsFailed && newsSelect.value!=='all');
   byId('wire-status').textContent=(reconnect?'Reconnecting':partial?'Update delayed':wire.checked?'Live':'Connecting')+
     (wire.checked?' · Last checked '+storyTime(wire.checked):'')+' · Checks every minute';
   const arrived=accepted?stories.filter(s=>!accepted.has(s.url)):[];
-  const reading=host.querySelector('details[open]') || host.contains(document.activeElement) ||
-    host.getBoundingClientRect().top<0;
+  // New headlines wait behind a button while the reader is scrolled into the list or working in it.
+  const reading=host.scrollTop>4 || host.contains(document.activeElement);
   const hold=accepted && accepted.size && !force && reading && arrived.length;
   const reveal=byId('wire-new');reveal.hidden=!hold;
   if(hold){reveal.textContent='Show '+arrived.length+' new '+(arrived.length===1?'story':'stories');}
@@ -287,23 +287,14 @@ function renderNews(force=false){
   for(const story of visible){
     let row=rowNodes.get(story.url);
     if(!row){
-      row=el('details');row.className='wire-row';row.name='vision-wire-story';
-      const heading=el('summary'),meta=el('small'),title=el('strong'),body=el('div');
-      heading.append(meta,title);row.append(heading,body);rowNodes.set(story.url,row);
-      row.ontoggle=()=>{if(row.open)openNewsStory(row,body);};
+      row=el('button');row.type='button';row.className='news-row';
+      row.append(el('small'),el('strong'));rowNodes.set(story.url,row);
+      row.onclick=()=>selectStory(row.story,true);
     }
-    const priorStory=row.story;
     row.story=story;
-    if(row.open){
-      if(priorStory && (priorStory.title!==story.title || priorStory.time!==story.time)){
-        openNewsStory(row,row.lastChild);
-      }else if(story.claim && JSON.stringify(priorStory?.claim)!==JSON.stringify(story.claim)){
-        const reaction=row.querySelector('.fact-reaction');
-        if(reaction)renderReaction(reaction,story.claim);
-      }
-    }
-    row.firstChild.firstChild.textContent=story.publisher+' · '+storyTime(story.time);
-    row.firstChild.lastChild.textContent=story.title;
+    row.setAttribute('aria-pressed',String(story.url===selected?.url));
+    row.firstChild.textContent=story.publisher+' · '+storyTime(story.time);
+    row.lastChild.textContent=story.title;
     const next=prior?prior.nextElementSibling:host.firstElementChild;
     if(next!==row)host.insertBefore(row,next);
     prior=row;
@@ -313,10 +304,19 @@ function renderNews(force=false){
     if(!empty){empty=el('p');empty.className='wire-empty';host.append(empty);}
     empty.textContent=wire.checked?'No recent headlines for this market.':partial || reconnect?'Headlines temporarily unavailable.':'Checking stories…';
   }else empty?.remove();
+  // Keep the selection current: a revised headline is checked again; a new follow-up status replaces the old one.
+  const latest=selected && stories.find(s=>s.url===selected.url);
+  if(latest && (latest.title!==selected.title || latest.time!==selected.time))selectStory(latest);
+  else if(latest && JSON.stringify(latest.claim)!==JSON.stringify(selected.claim)){
+    selected=latest;
+    const reaction=byId('story-facts').querySelector('.fact-reaction');
+    if(reaction)renderReaction(reaction,latest.claim);
+  }
+  if(!selected && visible.length)selectStory(visible[0]);
 }
-newsSelect.onchange=()=>{accepted=null;limit=10;renderNews(true);};
-byId('wire-more').onclick=()=>{limit+=10;renderNews();};
-byId('wire-new').onclick=()=>{renderNews(true);const first=byId('news-body').querySelector('summary');first?.focus();};
+newsSelect.onchange=()=>{accepted=null;byId('news-body').scrollTop=0;renderNews(true);};
+byId('wire-more').onclick=()=>{limit+=10;renderNews(true);};
+byId('wire-new').onclick=()=>{byId('news-body').scrollTop=0;renderNews(true);byId('news-body').querySelector('.news-row')?.focus();};
 function connectWire(){
   if(stream || document.hidden)return;
   connection='connecting';

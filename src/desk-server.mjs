@@ -7,6 +7,7 @@ import {createWatcher} from './story-watch.mjs';
 import {provider} from './market.mjs';
 import {createNewsWire} from './news-wire.mjs';
 import {createHeadlineFacts,eligibleHeadlineAssets,selectHeadline} from './headline-facts.mjs';
+import {createStoryCharts} from './story-chart.mjs';
 import {isCoinId,marketNews,solanaAsset} from './coverage.mjs';
 import {answer,scopeMessage} from './desk.mjs';
 import {priceHistory} from './price-history.mjs';
@@ -18,6 +19,7 @@ const read = provider(process.env.COINGECKO_API_KEY);
 const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']],['/follow.css',['follow.css','text/css']],['/follow.js',['follow.js','text/javascript']]]);
 assets.set('/market-brief.js',['market-brief.js','text/javascript']);
 assets.set('/headline-facts.js',['headline-facts.js','text/javascript']);
+assets.set('/story-terminal.js',['story-terminal.js','text/javascript']);
 const feeds = new Map();
 
 function today(view) {
@@ -42,6 +44,7 @@ const newsWire=createNewsWire({read,loadAssets});
 
 const stateDir=new URL('../out/',import.meta.url);
 const headlineFacts=createHeadlineFacts({directory:new URL('headline-facts/',stateDir).pathname,read});
+const storyCharts=createStoryCharts({read});
 const claims=await createClaimDesk({directory:new URL('claim-history-v2/',stateDir).pathname,read});
 const trades=createTradeDesk({directory:new URL('trade-hours/',stateDir).pathname,claims,read});
 const stateFile=new URL('story-watch-v1.json',stateDir);
@@ -89,6 +92,16 @@ createServer(async (req,res) => {
         ...card,stories:card.stories.map(story=>({...story,claim:claims.summary(claimId(story))}))
       }]));
       return send(200,'application/json',JSON.stringify({...current,cards,followed:claims.followed(),finding:claims.latestFinding(),promises:claims.promises()}));
+    }
+    if (url.pathname === '/api/story-chart') {
+      // The same admission as the headline check: an exact recent headline and its tagged, named Solana assets.
+      const tracked=Object.values(watcher.snapshot().cards).flatMap(card=>card.stories);
+      const story=selectHeadline(url.searchParams,newsWire.snapshot().stories,tracked);
+      if(!story)return send(404,'application/json',JSON.stringify({error:'This headline changed or is outside recent coverage.'}));
+      const catalog=story.tags.some(id=>id!==solanaAsset.id)?await loadAssets():[];
+      const eligible=eligibleHeadlineAssets(story,catalog);
+      if(!eligible.length)return send(503,'application/json',JSON.stringify({error:'The headline’s market is unavailable. Try again later.'}));
+      return send(200,'application/json',JSON.stringify(await storyCharts(story,eligible)));
     }
     if (url.pathname === '/api/headline-facts') {
       const tracked=Object.values(watcher.snapshot().cards).flatMap(card=>card.stories);
