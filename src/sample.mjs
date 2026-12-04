@@ -23,5 +23,6 @@ export async function sampleRead(path) {
     const open=1+j*(i?0.05:0.005),close=1+(j+1)*(i?0.05:0.005);
     return [end-(hours-j)*3600,open,close,open,close,1000];
   }).reverse();
-  return {data:{attributes:{ohlcv_list:rows}},meta:{base:{address:i?other:sampleMint},quote:{address:i?sampleMint:other}}};
+  // As CoinGecko does, meta.base names the requested token, here the sample mint on either side of the pool.
+  return {data:{attributes:{ohlcv_list:rows}},meta:{base:{address:sampleMint},quote:{address:other}}};
 }

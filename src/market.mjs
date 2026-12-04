@@ -48,7 +48,8 @@ export function windowClose(now) {
 }
 
 export function measure(response, mint, side, end) {
-  if (response?.meta?.[side]?.address !== mint) return {reason:'Chart token did not match the requested mint.'};
+  // CoinGecko names the requested token as meta.base, whether it is the pool's base or quote token.
+  if (response?.meta?.base?.address !== mint) return {reason:'Chart token did not match the requested mint.'};
   const rows = response?.data?.attributes?.ohlcv_list;
   if (!Array.isArray(rows)) return {reason:'No candle series available.'};
   const start = end - hours*hour, candles = new Map();

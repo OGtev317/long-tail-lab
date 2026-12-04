@@ -100,10 +100,15 @@ function provider(overrides={}){
   const calls=[];
   const read=async request=>{
     calls.push(request);
-    if(request===discoveryPath){if(overrides.discovery)throw Error('down');return listing;}
+    if(request===discoveryPath){if(overrides.discovery)throw Error('down');return overrides.listing ?? listing;}
     if(request.includes('/ohlcv/')){
       if(overrides.chart)throw Error('down');
-      return {meta:{base:{address:usdc},quote:{address:overrides.wrongMint?sol+'x':sol}},
+      // CoinGecko names the requested token as meta.base, whichever side of the pool it sits on.
+      const address=request.split('/pools/')[1].split('/')[0],token=new URL(request,'https://x.invalid').searchParams.get('token');
+      const relations=(overrides.listing ?? listing).data.find(item=>item.attributes.address===address).relationships;
+      const [baseMint,quoteMint]=[relations.base_token,relations.quote_token].map(side=>side.data.id.slice('solana_'.length));
+      const [requested,counter]=token==='base' || overrides.poolOrder?[baseMint,quoteMint]:[quoteMint,baseMint];
+      return {meta:{base:{address:overrides.wrongMint?requested+'x':requested},quote:{address:counter}},
         data:{attributes:{ohlcv_list:series(path,{to:publication+chartSpan-5*minute}).reverse().map(([time,price])=>[time/1000,price,price,price,price,10])}}};
     }
     if(request.includes('/trades?'))return {data:[trade(publication+5*minute,75000,true,5)]};
@@ -193,3 +198,15 @@ test('a closed SOL window retries a temporary global fallback',async()=>{
   down=false;
   assert.equal((await chart(story,[solanaAsset])).market.kind,'pool');
 });
+
+test('candles are accepted only when meta.base is SOL, for SOL as the pool’s quote or base token',async()=>{
+  const now=publication+hour;
+  const quoteSide=await createStoryCharts({read:provider().read,clock:()=>now})(story,[solanaAsset]);
+  assert.equal(quoteSide.market.side,'quote');assert.ok(quoteSide.candles.length);
+  const poolOrder=await createStoryCharts({read:provider({poolOrder:true}).read,clock:()=>now})(story,[solanaAsset]);
+  assert.equal(poolOrder.candles,null,'meta in pool order is not CoinGecko’s shape');
+  const baseFirst={data:[pool(deep,2e7,'orca',sol,usdc)]};
+  const baseSide=await createStoryCharts({read:provider({listing:baseFirst}).read,clock:()=>now})(story,[solanaAsset]);
+  assert.equal(baseSide.market.side,'base');assert.ok(baseSide.candles.length);
+});
+

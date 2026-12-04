@@ -149,8 +149,8 @@ export function createStoryCharts({read,clock=Date.now}){
     if(pool){
       const sources=[candlePath(pool,from,to),tapePath(pool)];
       const [chart,feed]=await Promise.all(sources.map(path=>read(path).catch(()=>null)));
-      const matches=chart?.meta?.[pool.side]?.address===sol &&
-        chart?.meta?.[pool.side==='base'?'quote':'base']?.address===usdc;
+      // CoinGecko names the requested token, SOL here, as meta.base on whichever side of the pool it sits.
+      const matches=chart?.meta?.base?.address===sol && chart?.meta?.quote?.address===usdc;
       const series=matches?candles(chart,from,to):null;
       return {...base,sources,candles:series,
         market:{kind:'pool',label:'SOL/USDC · '+venueName(pool.venue),pool:pool.address,venue:pool.venue,side:pool.side},

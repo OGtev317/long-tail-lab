@@ -54,6 +54,11 @@ test('withholds a number on missing, stale, inactive, invalid or repeated candle
     const response=await sampleRead(pool.chart);mutate(response);
     assert.ok(measure(response,sampleMint,pool.side,windowClose(sampleTime)).reason);
   }
+  // A quote-side pool is measured from meta.base, the requested token. Pool order in meta is not accepted.
+  const quoteSide=observed.pools[1];assert.equal(quoteSide.side,'quote');
+  const poolOrder=await sampleRead(quoteSide.chart);
+  [poolOrder.meta.base,poolOrder.meta.quote]=[poolOrder.meta.quote,poolOrder.meta.base];
+  assert.match(measure(poolOrder,sampleMint,quoteSide.side,windowClose(sampleTime)).reason,/did not match/);
 });
 
 test('escapes provider display text in downloadable HTML',async()=>{
