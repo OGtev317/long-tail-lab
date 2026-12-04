@@ -6,8 +6,8 @@ import {claimId} from './claim-check.mjs';
 import {createWatcher} from './story-watch.mjs';
 import {provider} from './market.mjs';
 import {createNewsWire} from './news-wire.mjs';
-import {marketNews} from './coverage.mjs';
-import {answer} from './desk.mjs';
+import {isCoinId,marketNews,solanaAsset} from './coverage.mjs';
+import {answer,scopeMessage} from './desk.mjs';
 import {priceHistory} from './price-history.mjs';
 import {marketView} from './markets-feed.mjs';
 
@@ -17,7 +17,6 @@ const read = provider(process.env.COINGECKO_API_KEY);
 const assets = new Map([['/',['index.html','text/html']],['/claim',['claim.html','text/html']],['/claim.js',['claim.js','text/javascript']],['/hour.js',['hour.js','text/javascript']],['/hour',['hour.html','text/html']],['/pulse.js',['pulse.js','text/javascript']],['/pulse-data.js',['pulse-data.js','text/javascript']],['/desk.js',['desk.js','text/javascript']],['/charts.js',['charts.js','text/javascript']],['/coverage.js',['coverage.js','text/javascript']],['/desk.css',['desk.css','text/css']],['/follow.css',['follow.css','text/css']],['/follow.js',['follow.js','text/javascript']]]);
 assets.set('/market-brief.js',['market-brief.js','text/javascript']);
 const feeds = new Map();
-const newsWire=createNewsWire(read);
 
 function today(view) {
   const feed=feeds.get(view);
@@ -31,6 +30,16 @@ function today(view) {
   return entry.promise;
 }
 
+async function loadAssets(){
+  try{return (await today('coins')).assets;}catch{return [];}
+}
+async function assetFor(coin){
+  if(!isCoinId(coin))return null;
+  if(coin===solanaAsset.id)return solanaAsset;
+  return (await loadAssets()).find(asset=>asset.id===coin) ?? null;
+}
+const newsWire=createNewsWire({read,loadAssets});
+
 const stateDir=new URL('../out/',import.meta.url);
 const claims=await createClaimDesk({directory:new URL('claim-history-v2/',stateDir).pathname,read});
 const trades=createTradeDesk({directory:new URL('trade-hours/',stateDir).pathname,claims,read});
@@ -38,8 +47,8 @@ const stateFile=new URL('story-watch-v1.json',stateDir);
 let initial;
 try{initial=JSON.parse(await readFile(stateFile,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
 if(initial && Object.values(initial.cards).some(card=>card.stories.some(story=>!story.direct)))initial=undefined;
-if(initial)initial.discovered=0;
-const watcher=createWatcher({feed:today,read,initial,save:async snapshot=>{
+if(initial){initial.discovered=0;initial.checked=0;}
+const watcher=createWatcher({feed:today,read,loadAssets,initial,save:async snapshot=>{
   await mkdir(stateDir,{recursive:true});
   const temp=new URL('story-watch-'+process.pid+'.tmp',stateDir);
   await writeFile(temp,JSON.stringify(snapshot));
@@ -96,18 +105,18 @@ createServer(async (req,res) => {
       if(version===null && summary?.status==='queued') return send(202,'application/json',JSON.stringify({queued:true,plan:summary.plan,closed:summary.next===null}));
       return send(404,'application/json',JSON.stringify({error:'No saved edition at this address.'}));
     }
-    if (url.pathname === '/api/coverage') return send(200,'application/json',JSON.stringify(await marketNews(url.searchParams.get('coin'),read)));
-    if (url.pathname === '/api/history') {
-      const data=await priceHistory(url.searchParams.get('coin'),url.searchParams.get('days'),read);
+    if (url.pathname === '/api/coverage' || url.pathname === '/api/history') {
+      const asset=await assetFor(url.searchParams.get('coin'));
+      if(!asset) throw RangeError(scopeMessage);
+      const data=url.pathname==='/api/coverage' ? await marketNews(asset,read) :
+        await priceHistory(asset.id,url.searchParams.get('days'),read);
       return send(200,'application/json',JSON.stringify(data));
     }
     if (url.pathname !== '/api/ask') return send(404,'text/plain','Unknown route.');
     const question=url.searchParams.get('q') || '';
     const view=chatViews.get(question.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:show me|show) (?:the )?/,''));
     if (view) return send(200,'application/json',JSON.stringify(await today(view)));
-    const result = await answer(question,read,Date.now(),url.searchParams.get('coin'));
-    if(result.coin && !(await today('coins')).eligible.includes(result.coin))
-      return send(200,'application/json',JSON.stringify({title:'This desk covers the top 100 assets in CoinGecko’s Solana ecosystem category. Try a listed asset or a Solana pool.',sources:[]}));
+    const result = await answer(question,read,Date.now(),url.searchParams.get('coin'),assetFor);
     send(200,'application/json',JSON.stringify({...result, retrieved:result.sources.length ? new Date().toISOString() : null}));
   } catch (error) {
     if (error instanceof RangeError) return send(400,'application/json',JSON.stringify({error:error.message}));

@@ -37,7 +37,7 @@ test('one server cycle serves concurrent readers, refreshes a specific story, an
     if(path.includes('/market_chart?'))return {prices:[[start-360000,1.5],[start-240000,1.6]]};
     return {'usd-coin':{usd:price,last_updated_at:clock/1000}};
   };
-  const opts={feed,read,now:()=>clock};
+  const opts={feed,read,loadAssets:async()=>[asset],now:()=>clock};
   const watcher=createWatcher(opts);
   const [a,b]=await Promise.all([watcher.tick(),watcher.tick()]);assert.equal(a,b);assert.equal(newsCalls,2);
   const story=a.cards.coins.stories[0];assert.equal(story.first.value,2);assert.equal(story.anchor.price,1.5);
@@ -52,7 +52,7 @@ test('one server cycle serves concurrent readers, refreshes a specific story, an
 });
 test('discovery falls back to further card members when first-ranked assets have no matching reports',async()=>{
   const assets=['alpha','bravo','charlie','delta'].map(id=>({id,name:id,symbol:id.toUpperCase()}));
-  const watcher=createWatcher({now:()=>start,feed:async()=>({rows:assets}),read:async path=>{
+  const watcher=createWatcher({now:()=>start,feed:async()=>({rows:assets}),loadAssets:async()=>assets,read:async path=>{
     if(path.startsWith('/news?')){
       if(!path.includes('coin_id=delta&'))return [];
       return ['one','two','three'].map(id=>({...article(id,'Delta price climbs'),type:'news',source_name:'Example',related_coin_ids:['delta'],posted_at:new Date(start-2000).toISOString()}));
@@ -64,4 +64,16 @@ test('discovery falls back to further card members when first-ranked assets have
   assert.deepEqual(snapshot.cards.coins.stories.map(s=>s.coin),['delta','delta','delta']);
   assert.equal(snapshot.cards.coins.stories[0].anchor,null);
   assert.equal(snapshot.cards.pools.stories.length,0);
+});
+
+test('restoring the watch file cannot reauthorize quote reads for assets outside the current catalog',async()=>{
+  const dropped={...article('outside','Bitcoin market news'),coin:'bitcoin',metric:'price',direct:true};
+  const kept={...article('inside','USDC recovers'),coin:'usd-coin',metric:'price',direct:true};
+  const requests=[];
+  const watcher=createWatcher({now:()=>start,initial:{discovered:start-60000,cards:{coins:{stories:[dropped,kept]}}},
+    feed:async()=>assert.fail('not due'),loadAssets:async()=>[asset],read:async path=>{requests.push(path);return {};}});
+  const result=await watcher.tick();
+  assert.deepEqual(result.cards.coins.stories.map(s=>s.coin),['usd-coin']);
+  assert.equal(requests.length,1);
+  assert.match(requests[0],/^\/simple\/price\?ids=usd-coin&/);
 });

@@ -209,14 +209,15 @@ function feedArticles(){
   const filter=newsSelect.value;
   const tracked=new Map();
   for(const [key,card] of Object.entries(lastWatch?.cards||{})){
-    if(filter==='all' || key===filter)for(const story of card.stories)if(/\b(?:solana|sol)\b/i.test(story.title))tracked.set(story.url,story);
+    if(filter==='all' || key===filter)for(const story of card.stories)tracked.set(story.url,story);
   }
   const ids=filter==='pools'?['solana']:(snapshots.get(filter)?.rows||[]).map(r=>r.id);
   const stories=new Map(tracked);
   for(const story of wire.stories){
-    const solana=/\b(?:solana|sol)\b/i.test(story.title);
-    if(solana && (filter==='all' || tracked.has(story.url) || story.tags.some(id=>ids.includes(id)))){
-      stories.set(story.url,{...tracked.get(story.url),...story});
+    const match=tracked.get(story.url);
+    if(filter==='all' || match || story.tags.some(id=>ids.includes(id))){
+      const sameVersion=match?.title===story.title && match.time===story.time;
+      stories.set(story.url,sameVersion?{...story,...match}:story);
     }
   }
   return [...stories.values()].sort((a,b)=>b.time-a.time || a.url.localeCompare(b.url));

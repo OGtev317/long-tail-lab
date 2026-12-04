@@ -9,12 +9,12 @@ const noRead=async()=>assert.fail('unexpected API call');
 
 test('directs a price or rolling volume question to the exact coin ID and handles missing or stale fields',async()=>{
   const read=async path=>{
-    assert.match(path,/^\/simple\/price\?ids=bitcoin&/);
-    return {bitcoin:{usd:34000,usd_24h_vol:null,last_updated_at:start}};
+    assert.match(path,/^\/simple\/price\?ids=solana&/);
+    return {solana:{usd:100,usd_24h_vol:null,last_updated_at:start}};
   };
-  assert.match((await answer('What is the price of BTC?',read,now)).detail,/over 15 minutes/);
-  assert.match((await answer('BTC 24h volume',read,now)).title,/No verified/);
-  for(const q of ['BTC price tomorrow','BTC vs ETH','why did BTC rise?','btc price yesterday']) {
+  assert.match((await answer('What is the price of SOL?',read,now)).detail,/over 15 minutes/);
+  assert.match((await answer('SOL 24h volume',read,now)).title,/No verified/);
+  for(const q of ['price of BTC','price of bitcoin','Ethereum 24h volume','news for bitcoin','BTC price tomorrow','BTC vs ETH','why did BTC rise?','btc price yesterday']) {
     assert.deepEqual((await answer(q,noRead,now)).sources,[]);
   }
 });
@@ -47,13 +47,17 @@ test('discovery preserves trending order, rejects foreign IDs and leaves missing
   assert.equal(data.pools.length,1);assert.equal(data.pools[0].volume,null);
 });
 
-test('Vision resolves a follow-up against the last coin and rejects arbitrary context',async()=>{
+test('follow-up questions recheck the last ecosystem asset before making a provider request',async()=>{
+  let listed=true;
+  const assetFor=coin=>coin==='jupiter-exchange-solana' && listed ? {id:coin,name:'Jupiter',symbol:'JUP'} : null;
   const read=async path=>{
-    assert.match(path,/ids=bitcoin&/);
-    return {bitcoin:{usd:100,usd_24h_vol:200,last_updated_at:start}};
+    assert.match(path,/ids=jupiter-exchange-solana&/);
+    return {'jupiter-exchange-solana':{usd:1,usd_24h_vol:200,last_updated_at:start}};
   };
-  const first=await answer('What is the price of BTC?',read,now);
-  const next=await answer('What about its volume?',read,now,first.coin);
-  assert.match(next.title,/bitcoin 24h volume is \$200/);
+  const first=await answer('What is the price of jupiter-exchange-solana?',read,now,null,assetFor);
+  const next=await answer('What about its volume?',read,now,first.coin,assetFor);
+  assert.match(next.title,/jupiter-exchange-solana 24h volume is \$200/);
   assert.deepEqual((await answer('And its volume?',noRead,now,'x&ids=y')).sources,[]);
+  listed=false;
+  assert.deepEqual((await answer('And its volume?',noRead,now,first.coin,assetFor)).sources,[]);
 });

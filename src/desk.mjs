@@ -1,10 +1,11 @@
-import {marketNews} from './coverage.mjs';
+import {isCoinId,marketNews,solanaAsset} from './coverage.mjs';
 import {isAddress, windowClose} from './market.mjs';
 
 export const trendPath = '/onchain/networks/solana/trending_pools?duration=24h&page=1';
-const aliases = new Map(Object.entries({btc:'bitcoin', eth:'ethereum', sol:'solana', usdc:'usd-coin'}));
+const aliases = new Map(Object.entries({sol:'solana', usdc:'usd-coin'}));
 const usd = n => n.toLocaleString('en-US', {style:'currency', currency:'USD', maximumSignificantDigits:8});
-const guide = 'Try “What is the price of SOL?”, “24h volume of SOL”, “Trending Solana pools”, or “Busiest hour for pool <Solana pool address>”. Use a CoinGecko coin ID for other assets.';
+const guide = 'Try “What is the price of SOL?”, “24h volume of SOL”, “Trending Solana pools”, or “Busiest hour for pool <Solana pool address>”. For other listed Solana ecosystem assets, enter the CoinGecko coin ID.';
+export const scopeMessage = 'Choose SOL or an asset listed in the Solana ecosystem market desk.';
 
 function missing(message) { return {title:message, sources:[]}; }
 
@@ -44,7 +45,7 @@ export function dailyVolume(rows, start, end) {
   return {hours,total,peak,peaks:hours.filter(([,v]) => v === peak).map(([t]) => t), share:peak/total*100};
 }
 
-export async function answer(question, read, now = Date.now(), previousCoin = null) {
+export async function answer(question, read, now = Date.now(), previousCoin = null, assetFor = coin => coin==='solana' ? solanaAsset : null) {
   if (typeof question !== 'string' || question.length > 220) return missing(guide);
   const q = question.trim().replace(/[?.!]+$/, '').trim();
   if (/^(?:(?:show me|show|what are) (?:the )?)?trending (?:pools on solana|solana pools)(?: today)?$/i.test(q)) return pulse(read);
@@ -64,7 +65,7 @@ export async function answer(question, read, now = Date.now(), previousCoin = nu
   }
   let text = q.toLowerCase().replace(/^(?:what is|what's|show me|give me) (?:the )?/, '').replace(/\s+(?:right now|now)$/, '');
   const followup=text.match(/^(?:(?:what about|and) )?(?:its |the )?(news|price|volume|24h volume|change|24h change)$/);
-  if (followup && previousCoin && /^[a-z0-9][a-z0-9-]{0,90}$/.test(previousCoin)) {
+  if (followup && isCoinId(previousCoin)) {
     const kind=followup[1].replace(/^(volume|change)$/,'24h $1');
     text=kind+' of '+previousCoin;
   }
@@ -76,7 +77,9 @@ export async function answer(question, read, now = Date.now(), previousCoin = nu
   const kind = forward ? forward[1] : reverse[2];
   const name = forward ? forward[2] : reverse[1];
   const coin = aliases.get(name) || name;
-  if(kind==='news')return marketNews(coin,read,now);
+  const asset = await assetFor(coin);
+  if(!asset) return missing(scopeMessage);
+  if(kind==='news')return marketNews(asset,read,now);
   const path = '/simple/price?ids='+coin+'&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true';
   const result = (await read(path))?.[coin];
   const value = result?.[{'price':'usd','24h volume':'usd_24h_vol','24h change':'usd_24h_change'}[kind]];

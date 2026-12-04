@@ -1,16 +1,10 @@
 import {priceHistory} from './price-history.mjs';
-import {marketNews} from './coverage.mjs';
+import {marketNews,namesAsset,solanaAsset} from './coverage.mjs';
 
 const views=['coins','movers','pools'];
 const week=7*86400000;
 const dollarCoins=new Set(['tether','usd-coin','dai','usds','paypal-usd']);
 const metrics={price:'usd',volume:'usd_24h_vol',cap:'usd_market_cap',peg:'usd'};
-
-function namesAsset(title,asset){
-  const words=text=>' '+text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
-  const headline=words(title);
-  return [asset.id,asset.name,asset.symbol].some(term=>term?.length>=2 && headline.includes(words(term)));
-}
 
 function metricFor(title,asset){
   // Exchange-specific or protocol-level measures cannot be verified by an aggregate coin quote.
@@ -49,26 +43,34 @@ export function observe(story,quote,now){
 }
 
 // Only the server's scheduler performs upstream reads; every browser sees the same completed snapshot.
-export function createWatcher({feed,read,save=async()=>{},now=Date.now,initial={cards:{}}}){
+export function createWatcher({feed,read,loadAssets,save=async()=>{},now=Date.now,initial={cards:{}}}){
   let state=initial, running;
   async function cycle(){
     const stamp=now(),discover=!state.discovered || stamp-state.discovered>=300000;
     const next={...state,cards:structuredClone(state.cards)};
+    const allowed=new Map((await loadAssets()).map(asset=>[asset.id,asset]));
+    allowed.set(solanaAsset.id,solanaAsset);
+    for(const key of Object.keys(next.cards)){
+      if(!views.includes(key)){delete next.cards[key];continue;}
+      next.cards[key].stories=next.cards[key].stories.filter(story=>{
+        const asset=allowed.get(story.coin);
+        return asset && story.direct && namesAsset(story.title,asset);
+      });
+    }
     if(discover){
-      for(const key of Object.keys(next.cards))if(!views.includes(key))delete next.cards[key];
       const lookups=new Map();
-      const news=id=>{
-        if(!lookups.has(id))lookups.set(id,marketNews(id,read,stamp));
-        return lookups.get(id);
+      const news=asset=>{
+        if(!lookups.has(asset.id))lookups.set(asset.id,marketNews(asset,read,stamp));
+        return lookups.get(asset.id);
       };
       await Promise.all(views.map(async view=>{
         const old=next.cards[view]?.stories||[];
         let partial=false,candidates=[];
         try{
-          const assets=view==='pools'?[{id:'solana',name:'Solana',symbol:'SOL'}]:(await feed(view)).rows;
+          const assets=view==='pools'?[solanaAsset]:(await feed(view)).rows.map(row=>allowed.get(row.id)).filter(Boolean);
           for(let offset=0;offset<assets.length;offset+=3){
             const batch=assets.slice(offset,offset+3);
-            const results=await Promise.allSettled(batch.map(async asset=>(await news(asset.id)).stories.map(article=>({article,asset}))));
+            const results=await Promise.allSettled(batch.map(async asset=>(await news(asset)).stories.map(article=>({article,asset}))));
             partial ||= results.some(b=>b.status==='rejected');
             candidates.push(...results.flatMap(b=>b.status==='fulfilled'?b.value:[]));
             if(mergeStories([],candidates,stamp).length===3)break;

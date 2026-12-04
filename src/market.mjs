@@ -1,4 +1,5 @@
-import {wirePath} from './coverage.mjs';
+import {isCoinId} from './coverage.mjs';
+
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const hour = 3600;
 export const hours = 6;
@@ -85,7 +86,13 @@ export async function snapshot({mint, now, read, mode}) {
 export function provider(key, fetcher=fetch) {
   if (!key?.trim()) throw Error('Live mode needs COINGECKO_API_KEY in the local .env file.');
   return async path => {
-    if (!path.startsWith('/onchain/networks/solana/') && !path.startsWith('/simple/price?') && !path.startsWith('/coins/markets?') && path!==wirePath && !path.startsWith('/news?coin_id=') && !/^\/coins\/[a-z0-9-]+\/market_chart\?/.test(path)) throw Error('Unsupported provider path.');
+    const categories = path.startsWith('/coins/markets?') ?
+      new URLSearchParams(path.slice('/coins/markets?'.length)).getAll('category') : [];
+    const solanaMarkets = categories.length===1 && categories[0]==='solana-ecosystem';
+    const newsIds = path.startsWith('/news?') ? new URLSearchParams(path.slice('/news?'.length)).getAll('coin_id') : [];
+    const scopedNews = newsIds.length===1 && isCoinId(newsIds[0]);
+    if (!path.startsWith('/onchain/networks/solana/') && !path.startsWith('/simple/price?') && !solanaMarkets &&
+        !scopedNews && !/^\/coins\/[a-z0-9-]+\/market_chart\?/.test(path)) throw Error('Unsupported provider path.');
     let res;
     try {
       res = await fetcher('https://pro-api.coingecko.com/api/v3'+path,{

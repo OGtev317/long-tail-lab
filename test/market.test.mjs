@@ -71,6 +71,12 @@ test('adapter requires a key, pins the API host and omits secrets from errors',a
     assert.equal(opts.redirect,'error');
     return new Response('restricted content',{status:429});
   });
-  await assert.rejects(read('https://example.com'),/Unsupported/);
+  for(const unsupported of ['https://example.com','/news?language=en&type=news','/news?coin_id=solana&coin_id=bitcoin',
+    '/coins/markets?vs_currency=usd','/coins/markets?category=ethereum-ecosystem',
+    '/coins/markets?category=solana-ecosystem&category=ethereum-ecosystem','/onchain/networks/eth/trending_pools']){
+    await assert.rejects(read(unsupported),/Unsupported/);
+  }
+  await assert.rejects(read('/coins/markets?category=solana-ecosystem'),/HTTP 429/);
+  await assert.rejects(read('/news?coin_id=solana&language=en&type=news'),/HTTP 429/);
   await assert.rejects(read(path),{message:'CoinGecko returned HTTP 429. No live report was generated.'});
 });

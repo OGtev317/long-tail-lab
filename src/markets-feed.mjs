@@ -1,4 +1,5 @@
 import {pulse} from './desk.mjs';
+import {isCoinId} from './coverage.mjs';
 
 const groups = new Map([
   ['coins', ['Solana ecosystem', 'solana-ecosystem']],
@@ -16,12 +17,13 @@ export async function marketView(view, read) {
   const data = await read(path);
   if (!Array.isArray(data)) throw Error('CoinGecko returned an unreadable market list.');
   const number = (n, signed=false) => Number.isFinite(n) && (signed || n>=0) ? n : null;
-  let rows = data.filter(r => typeof r?.id==='string' && typeof r.name==='string').map(r => ({
+  let rows = data.slice(0,100).filter(r => isCoinId(r?.id) && typeof r.name==='string').map(r => ({
     id:r.id, name:r.name, symbol:String(r.symbol ?? '').toUpperCase(), price:number(r.current_price),
     change:number(r.price_change_percentage_24h,true), volume:number(r.total_volume), cap:number(r.market_cap)
   }));
+  const assets = rows.map(({id,name,symbol})=>({id,name,symbol}));
   if (movers) rows=rows.filter(r=>r.change!==null).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
-  return {title, rows:rows.slice(0,8), eligible:rows.map(row=>row.id), detail:movers
+  return {title, rows:rows.slice(0,8), assets, detail:movers
     ? 'Largest absolute 24-hour price changes among the top 100 Solana ecosystem coins by market cap.'
     : 'CoinGecko Solana ecosystem category, ranked by market cap. USD prices, change and volume are global aggregates across markets. Change and volume cover the last 24 hours.', sources:[path]};
 }
