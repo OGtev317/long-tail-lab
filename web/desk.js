@@ -2,6 +2,7 @@ import {coverageList,windowLabel} from './coverage.js';
 import {timeline} from './charts.js';
 import {renderFollow,promiseStrip} from './follow.js';
 import {marketBrief,citation} from './market-brief.js';
+import {renderHeadlineFacts,renderReaction} from './headline-facts.js';
 const byId = id => document.getElementById(id);
 function el(tag,text) {
   const node=document.createElement(tag);
@@ -222,6 +223,49 @@ function feedArticles(){
   }
   return [...stories.values()].sort((a,b)=>b.time-a.time || a.url.localeCompare(b.url));
 }
+function openNewsStory(row,body){
+  const item=row.story;
+  body.replaceChildren();
+  if(item.image){
+    const image=el('img');image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';image.src=item.image;
+    image.onerror=()=>image.remove();body.append(image);
+  }
+  const original=el('a','Read at '+item.publisher);original.href=item.url;
+  original.rel='noopener noreferrer';original.target='_blank';body.append(original);
+
+  const facts=el('section');facts.className='headline-facts';
+  const notice=el('p','Checking headline…');notice.setAttribute('role','status');facts.append(notice);
+  body.append(facts);
+  const q=new URLSearchParams({url:item.url,title:item.title,time:item.time});
+  const current=()=>row.open && facts.isConnected && row.story.title===item.title && row.story.time===item.time;
+  request('/api/headline-facts?'+q).then(report=>{
+    if(current())renderHeadlineFacts(facts,report,row.story.claim);
+  }).catch(error=>{
+    if(!current())return;
+    notice.textContent=error.message;
+    const retry=el('button','Retry headline check');
+    retry.onclick=()=>openNewsStory(row,body);facts.append(retry);
+  });
+
+  if(!item.direct)return;
+  const more=el('details');more.className='wire-observations';
+  more.append(el('summary','Market observations and chart'));body.append(more);
+  more.ontoggle=()=>{
+    if(!more.open || more.children.length>1)return;
+    trackingDetails(more,item);
+    const chart=el('section');chart.className='story-price';
+    chart.append(el('strong',item.name+' price around publication'),el('p','Loading price history…'));more.append(chart);
+    request('/api/history?'+new URLSearchParams({coin:item.coin,days:'7'})).then(data=>{
+      if(!current())return;
+      const points=data.points.filter(([time])=>Math.abs(time-item.time)<=12*3600000);
+      chart.replaceChildren(el('strong',item.name+' price · 12 hours before and after publication'));
+      if(points.length<2){chart.append(el('p','Price observations around publication are unavailable.'));return;}
+      chart.append(el('p','Article published '+storyTime(item.time)+'. Times shown in UTC. Price movement alone does not establish a cause.'),
+        timeline(points,{gapMs:3*3600000}));
+    }).catch(()=>{if(current())chart.replaceChildren(el('p','Price history is unavailable.'));});
+  };
+}
+
 function renderNews(force=false){
 
   const host=byId('news-body'),stories=feedArticles();
@@ -246,32 +290,18 @@ function renderNews(force=false){
       row=el('details');row.className='wire-row';row.name='vision-wire-story';
       const heading=el('summary'),meta=el('small'),title=el('strong'),body=el('div');
       heading.append(meta,title);row.append(heading,body);rowNodes.set(story.url,row);
-      row.ontoggle=()=>{
-        if(!row.open)return;
-        const item=row.story;
-        body.replaceChildren();
-        if(item.image){
-          const image=el('img');image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';image.src=item.image;
-          image.onerror=()=>image.remove();body.append(image);
-        }
-        const original=el('a','Read at '+item.publisher);original.href=item.url;
-        original.rel='noopener noreferrer';original.target='_blank';body.append(original);
-        if(item.direct){
-          trackingDetails(body,item);
-          const chart=el('section');chart.className='story-price';
-          chart.append(el('strong',item.name+' price around publication'),el('p','Loading price history…'));body.append(chart);
-          request('/api/history?'+new URLSearchParams({coin:item.coin,days:'7'})).then(data=>{
-            if(!row.open || row.story.url!==item.url)return;
-            const points=data.points.filter(([time])=>Math.abs(time-item.time)<=12*3600000);
-            chart.replaceChildren(el('strong',item.name+' price · 12 hours before and after publication'));
-            if(points.length<2){chart.append(el('p','Price observations around publication are unavailable.'));return;}
-            chart.append(el('p','Article published '+storyTime(item.time)+'. Times shown in UTC. Price movement alone does not establish a cause.'),
-              timeline(points,{gapMs:3*3600000}));
-          }).catch(()=>{if(row.open)chart.replaceChildren(el('p','Price history is unavailable.'));});
-        }
-      };
+      row.ontoggle=()=>{if(row.open)openNewsStory(row,body);};
     }
+    const priorStory=row.story;
     row.story=story;
+    if(row.open){
+      if(priorStory && (priorStory.title!==story.title || priorStory.time!==story.time)){
+        openNewsStory(row,row.lastChild);
+      }else if(story.claim && JSON.stringify(priorStory?.claim)!==JSON.stringify(story.claim)){
+        const reaction=row.querySelector('.fact-reaction');
+        if(reaction)renderReaction(reaction,story.claim);
+      }
+    }
     row.firstChild.firstChild.textContent=story.publisher+' · '+storyTime(story.time);
     row.firstChild.lastChild.textContent=story.title;
     const next=prior?prior.nextElementSibling:host.firstElementChild;

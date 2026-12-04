@@ -36,7 +36,7 @@ export function createNewsWire({read,loadAssets,now=Date.now}){
     })();
     try{await running;}finally{running=null;}
   }
-  return {check,subscribe(notify){
+  return {check,snapshot:()=>state,subscribe(notify){
     listeners.add(notify);notify(state);void check();
     return ()=>listeners.delete(notify);
   }};

@@ -255,3 +255,12 @@ details{font-size:.88rem;margin-top:.7rem}summary{cursor:pointer}code{display:bl
 .market-home .story-observation,.market-home .wire-row{border-color:#c9d4e2}
 @media(max-width:50rem){#follow-cards{grid-template-columns:1fr 1fr}}
 @media(max-width:38rem){#follow-cards{grid-template-columns:1fr}.primary-nav a{padding:.4rem .55rem;font-size:.75rem}.market-home header b{font-size:1.45rem}}
+
+.headline-facts{margin:.7rem 0;padding:.75rem;border:1px solid var(--line);border-radius:.6rem;font-size:.88rem;overflow-wrap:anywhere}
+.headline-facts h4,.headline-facts p{margin:.2rem 0 .5rem}
+.headline-facts small{display:block;color:var(--muted)}
+.headline-facts details{margin:0 0 .55rem}
+.headline-facts summary,.wire-observations summary{display:list-item;list-style:revert;width:fit-content;font-weight:600}
+.headline-facts summary::after,.wire-observations summary::after{content:none}
+.headline-facts code{display:block;margin:.25rem 0}
+.fact-reaction,.fact-about{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.6rem}

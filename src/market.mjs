@@ -91,8 +91,10 @@ export function provider(key, fetcher=fetch) {
     const solanaMarkets = categories.length===1 && categories[0]==='solana-ecosystem';
     const newsIds = path.startsWith('/news?') ? new URLSearchParams(path.slice('/news?'.length)).getAll('coin_id') : [];
     const scopedNews = newsIds.length===1 && isCoinId(newsIds[0]);
+    const coinChart = /^\/coins\/[a-z0-9-]+\/market_chart(?:\/range)?\?/.test(path);
+    const coinProfile = /^\/coins\/[a-z0-9-]+\?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false$/.test(path);
     if (!path.startsWith('/onchain/networks/solana/') && !path.startsWith('/simple/price?') && !solanaMarkets &&
-        !scopedNews && !/^\/coins\/[a-z0-9-]+\/market_chart\?/.test(path)) throw Error('Unsupported provider path.');
+        !scopedNews && !coinChart && !coinProfile) throw Error('Unsupported provider path.');
     let res;
     try {
       res = await fetcher('https://pro-api.coingecko.com/api/v3'+path,{
