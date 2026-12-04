@@ -68,6 +68,8 @@ test('the move is split at publication, and a missing or stale sample leaves tha
   const hourly=priceMoves(series(path,{every:hour}),publication,publication+chartSpan);
   assert.equal(hourly.tolerance,2*hour);assert.notEqual(hourly.before.change,null);
   assert.equal(priceMoves([[publication,1]],publication,publication+hour),null);
+  const fresh=priceMoves(series(path,{to:publication}),publication,publication+2*minute);
+  assert.equal(fresh.after.change,null,'no sample after publication yet');assert.equal(fresh.since.change,null);assert.equal(fresh.lead,null);
 });
 
 const trade=(time,usd,bought,seed)=>({type:'trade',attributes:{tx_hash:key(64,seed),block_timestamp:new Date(time).toISOString(),block_number:400000000+seed,
@@ -88,6 +90,8 @@ test('the tape keeps the largest trades within an hour of publication and says h
   assert.equal(largestTrades({data:rows},publication,publication+26*hour).coverage,'none');
   assert.equal(largestTrades({data:[...rows,{...rows[0],attributes:{...rows[0].attributes,tx_hash:'not-a-signature'}}]},publication,now),null);
   assert.equal(largestTrades({},publication,now),null);
+  const foreign=trade(publication,90000,true,40);foreign.attributes.to_token_address=key(32,7);
+  assert.equal(largestTrades({data:[...rows,foreign]},publication,now),null,'a trade in another token rejects the feed');
 });
 
 function provider(overrides={}){
