@@ -216,7 +216,15 @@ function trackingDetails(group,story){
 
 let stream,wire={stories:[],checked:null,stale:false},connection='connecting';
 let accepted=null,limit=matchMedia('(max-width: 40rem)').matches?5:12,selected=null,shown=0;
-let chartRefresh=null,chartLifecycle=null;
+let chartRefresh=null,chartLifecycle=null,displayedMarket=null;
+
+function renderPair(){
+  if(!displayedMarket)return;
+  const {market,asset}=displayedMarket;
+  const marks=el('span');marks.className='pair-logos';
+  marks.append(...(market.kind==='pool'?['solana','usd-coin']:[asset.id]).map(logoFor).filter(Boolean));
+  byId('story-pair').replaceChildren(...(marks.childElementCount?[marks]:[]),document.createTextNode(market.label));
+}
 const rowNodes=new Map();
 function feedArticles(){
   const filter=newsSelect.value;
@@ -264,6 +272,7 @@ function selectStory(story,user=false){
     notice.textContent=error.message;
     const retry=el('button','Retry headline check');retry.onclick=()=>selectStory(selected);facts.append(retry);
   });
+  displayedMarket=null;
   byId('story-pair').textContent='Market around the story';byId('story-source').textContent='Loading…';
   byId('story-chart').replaceChildren(el('p','Loading the market around publication…'));
   byId('story-tape').replaceChildren(el('p','Loading trades…'));
@@ -282,9 +291,8 @@ function selectStory(story,user=false){
         markDelay();
         return;
       }
-      const marks=el('span');marks.className='pair-logos';
-      marks.append(...(pool?['solana','usd-coin']:[report.asset.id]).map(logoFor).filter(Boolean));
-      byId('story-pair').replaceChildren(...(marks.childElementCount?[marks]:[]),document.createTextNode(report.market.label));
+      displayedMarket=report;
+      renderPair();
       byId('story-source').textContent=(pool?'Solana on-chain · 5-minute candles':'Global aggregate')+
         ' · Checked '+storyTime(report.retrieved);
       chartLifecycle?.abort();
@@ -338,7 +346,7 @@ function renderNews(force=false){
     row.story=story;
     row.setAttribute('aria-pressed',String(story.url===selected?.url));
     const marked=[...new Set([...(story.tags??[]),...(story.coin?[story.coin]:[])])].filter(id=>logos.has(id)).slice(0,3);
-    const metaKey=marked.join(',')+'|'+story.publisher+'|'+story.time;
+    const metaKey=JSON.stringify([marked.map(id=>logos.get(id)),story.publisher,story.time]);
     if(row.metaKey!==metaKey){
       row.metaKey=metaKey;
       row.firstChild.replaceChildren(...marked.map(logoFor),document.createTextNode(story.publisher+' · '+storyTime(story.time)));
@@ -367,7 +375,7 @@ newsSelect.onchange=()=>{
   accepted=null;
   byId('news-body').scrollTop=0;
   if(selected && !feedArticles().some(story=>story.url===selected.url)){
-    selected=null;shown++;chartRefresh=null;chartLifecycle?.abort();
+    selected=null;shown++;chartRefresh=null;displayedMarket=null;chartLifecycle?.abort();
     byId('story-pair').textContent='Market around the story';
     byId('story-source').textContent='';
     byId('story-chart').replaceChildren(el('p','Select a headline to see its market.'));
@@ -470,9 +478,12 @@ async function showSolChart(){
 for(const button of document.querySelectorAll('[data-sol-days]'))button.onclick=()=>{solPeriod=button.dataset.solDays;showSolChart();};
 showSolChart();
 function showQuotes(data){
-  let added=false;
-  for(const [id,url] of Object.entries(data.logos ?? {}))if(logos.get(id)!==url){logos.set(id,url);added=true;}
-  if(added)renderNews();
+  const nextLogos=Object.entries(data.logos ?? {});
+  if(nextLogos.length!==logos.size || nextLogos.some(([id,url])=>logos.get(id)!==url)){
+    logos.clear();
+    for(const [id,url] of nextLogos)logos.set(id,url);
+    renderPair();renderNews();
+  }
   const sol=data.rows.find(row=>row.id==='solana');
   if(sol){
     byId('sol-price').textContent=money(sol.price);
