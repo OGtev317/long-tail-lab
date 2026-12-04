@@ -8,7 +8,7 @@ const minute=60000,hour=60*minute;
 export const chartSpan=6*hour,compareSpan=3*hour,tapeSpan=hour,tapeMinimum=50000,step=5*minute;
 // Below this combined move, in percentage points, neither side counts as leading.
 export const flatBelow=0.25;
-const tapeRows=8,feedCap=300;
+const tapeRows=8,feedCap=300,boundaryTolerance=10*minute;
 
 const number=value=>typeof value==='number'?value:
   typeof value==='string' && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value)?Number(value):NaN;
@@ -31,7 +31,7 @@ export function candlePath(pool,from,to){
     '&before_timestamp='+Math.floor(to/1000)+'&limit='+Math.ceil((to-from)/step)+'&include_empty_intervals=true';
 }
 
-// Five-minute candles inside [from, to), oldest first. One malformed or conflicting row rejects the response.
+// Completed five-minute candles inside the requested window, oldest first.
 export function candles(response,from,to){
   const rows=response?.data?.attributes?.ohlcv_list;
   if(!Array.isArray(rows))return null;
@@ -43,7 +43,7 @@ export function candles(response,from,to){
     if(!Number.isSafeInteger(seconds) || seconds%300 || ![open,high,low,close].every(v=>Number.isFinite(v) && v>0) ||
        !Number.isFinite(volume) || volume<0 || high+slack<Math.max(open,close,low) || low-slack>Math.min(open,close))return null;
     const time=seconds*1000;
-    if(time<from || time>=to)continue;
+    if(time<from || time+step>to)continue;
     if(kept.has(time))return null;
     kept.set(time,{time,open,high,low,close,volume});
   }
@@ -68,32 +68,29 @@ export function globalPoints(response,from,to){
   return [...kept].sort(([a],[b])=>a-b);
 }
 
-function typicalGap(points){
-  const gaps=points.slice(1).map(([time],i)=>time-points[i][0]).sort((a,b)=>a-b);
-  return gaps[gaps.length>>1] ?? 0;
-}
-
-// How the price moved in the three hours before publication and the three hours after it, and since.
-// A point stands for a moment only when it is no older than twice the series' usual spacing (10 minutes at least).
+// Boundary samples are capped at ten minutes old, even when data is sparse.
 export function priceMoves(points,publication,now){
   if(!Array.isArray(points) || points.length<2)return null;
-  const tolerance=Math.max(10*minute,2*typicalGap(points));
   const at=time=>{
     const point=points.findLast(([stamp])=>stamp<=time);
-    return point && time-point[0]<=tolerance?point:null;
+    return point && time-point[0]<=boundaryTolerance?point:null;
   };
-  const change=(from,to)=>from && to && to[0]>from[0]?(to[1]/from[1]-1)*100:null;
-  const start=at(publication-compareSpan),story=at(publication),end=at(Math.min(publication+compareSpan,now));
+  const change=(from,to)=>{
+    if(!from || !to || to[0]<=from[0])return null;
+    const value=(to[1]/from[1]-1)*100;
+    return Number.isFinite(value)?value:null;
+  };
+  const afterEnd=publication+compareSpan,closed=afterEnd<=now;
+  const start=at(publication-compareSpan),story=at(publication),end=at(Math.min(afterEnd,now));
   const latest=points.findLast(([stamp])=>stamp<=now) ?? null;
-  const before=change(start,story),after=change(story,end);
+  const before=change(start,story),after=end?.[0]>publication?change(story,end):null;
   const total=before===null || after===null?null:Math.abs(before)+Math.abs(after);
   return {
     before:{change:before,from:start,to:story},
-    after:{change:after,from:story,to:end,complete:publication+compareSpan<=now},
-    since:{change:change(story,latest),from:story,to:latest},
+    after:{change:after,from:story,to:end,closed,complete:closed && after!==null},
+    since:{change:latest?.[0]>publication?change(story,latest):null,from:story,to:latest},
     shareBefore:total?Math.abs(before)/total:null,
-    lead:total===null?null:total<flatBelow?'flat':Math.abs(before)>=Math.abs(after)?'before':'after',
-    tolerance
+    lead:total===null?null:total<flatBelow?'flat':Math.abs(before)>=Math.abs(after)?'before':'after'
   };
 }
 
@@ -105,22 +102,29 @@ export function tapePath(pool){
 // 24 hours and at most 300 trades, so the tape reports how much of that window the feed reached.
 export function largestTrades(response,publication,now){
   if(!Array.isArray(response?.data))return null;
-  const trades=[];
+  const rows=new Map();
+  let oldest=now;
   for(const row of response.data){
-    const a=row?.attributes,time=Date.parse(a?.block_timestamp),usd=number(a?.volume_in_usd);
+    const id=row?.id,a=row?.attributes,time=Date.parse(a?.block_timestamp),usd=number(a?.volume_in_usd);
     const from=a?.from_token_address,to=a?.to_token_address;
-    if(row?.type!=='trade' || !a || !isBase58Bytes(a.tx_hash,64) || !Number.isFinite(time) || !Number.isFinite(usd) || usd<0 ||
+    if(row?.type!=='trade' || typeof id!=='string' || !id.startsWith('solana_') ||
+       !a || !isBase58Bytes(a.tx_hash,64) || !Number.isFinite(time) || !Number.isFinite(usd) || usd<0 ||
        ![sol,usdc].includes(from) || ![sol,usdc].includes(to) || from===to)return null;
     const bought=to===sol;
-    trades.push({signature:a.tx_hash,time,usd,slot:Number.isSafeInteger(a.block_number)?a.block_number:null,side:bought?'buy':'sell',
-      sol:number(bought?a.to_token_amount:a.from_token_amount),usdc:number(bought?a.from_token_amount:a.to_token_amount)});
+    const trade={signature:a.tx_hash,time,usd,slot:Number.isSafeInteger(a.block_number)?a.block_number:null,side:bought?'buy':'sell',
+      sol:number(bought?a.to_token_amount:a.from_token_amount),usdc:number(bought?a.from_token_amount:a.to_token_amount)};
+    if(rows.has(id) && JSON.stringify(rows.get(id))!==JSON.stringify(trade))return null;
+    rows.set(id,trade);
+    oldest=Math.min(oldest,time);
   }
-  const oldest=trades.reduce((low,trade)=>Math.min(low,trade.time),now);
-  const reach=Math.max(now-24*hour,trades.length>=feedCap?oldest:-Infinity);
+  const cursor=response.meta?.next_cursor;
+  const more=typeof cursor==='string' && cursor.length>0;
+  const limited=more || response.data.length>=feedCap;
+  const reach=Math.max(now-24*hour,limited?oldest:-Infinity);
   const from=publication-tapeSpan,to=Math.min(publication+tapeSpan,now);
-  return {minimum:tapeMinimum,from,to,
-    coverage:to<reach?'none':from<reach?'partial':'full',
-    trades:trades.filter(t=>t.time>=Math.max(from,reach) && t.time<=to)
+  const coverage=to<reach?'none':from<reach?'partial':limited || cursor===null?'full':'unknown';
+  return {minimum:tapeMinimum,from,to,coverage,
+    trades:[...rows.values()].filter(t=>t.usd>=tapeMinimum && t.time>=Math.max(from,reach) && t.time<=to)
       .sort((a,b)=>b.usd-a.usd || a.time-b.time || a.signature.localeCompare(b.signature)).slice(0,tapeRows)};
 }
 
@@ -145,7 +149,9 @@ export function createStoryCharts({read,clock=Date.now}){
     if(pool){
       const sources=[candlePath(pool,from,to),tapePath(pool)];
       const [chart,feed]=await Promise.all(sources.map(path=>read(path).catch(()=>null)));
-      const series=candles(chart,from,to);
+      const matches=chart?.meta?.[pool.side]?.address===sol &&
+        chart?.meta?.[pool.side==='base'?'quote':'base']?.address===usdc;
+      const series=matches?candles(chart,from,to):null;
       return {...base,sources,candles:series,
         market:{kind:'pool',label:'SOL/USDC · '+venueName(pool.venue),pool:pool.address,venue:pool.venue,side:pool.side},
         moves:series?.length?priceMoves(series.map(c=>[c.time+step,c.close]),story.time,now):null,
@@ -165,7 +171,8 @@ export function createStoryCharts({read,clock=Date.now}){
     const entry={expires:Infinity};
     entry.promise=build(story,asset).then(report=>{
       const series=report.candles ?? report.points;
-      const settled=story.time+chartSpan<=report.retrieved && series?.length && (report.market.kind==='global' || report.tape);
+      const settled=story.time+chartSpan<=report.retrieved && series?.length &&
+        (report.market.kind==='pool'?report.tape:asset.id!==solanaAsset.id);
       entry.expires=clock()+(settled?6*hour:minute);
       return report;
     },error=>{entry.expires=0;throw error;});

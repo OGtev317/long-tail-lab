@@ -17,7 +17,7 @@ function link(label,url){
 
 // Candles (or global price samples) across six hours either side of publication, with the
 // three-hour comparison windows shaded and the story pinned at its publication minute.
-export function storyChart(report){
+export function storyChart(report,signal){
   const box=make('div');box.className='story-chart';
   const bars=report.candles,samples=report.points,series=bars ?? samples;
   if(!series || series.length<2){
@@ -116,7 +116,11 @@ export function storyChart(report){
   canvas.onpointerdown=nearest;
   canvas.onpointermove=event=>{if(event.pointerType==='mouse' || event.buttons)nearest(event);};
   range.oninput=()=>{index=Number(range.value);draw();};
-  if(typeof ResizeObserver==='function')new ResizeObserver(resize).observe(canvas);
+  if(typeof ResizeObserver==='function'){
+    const observer=new ResizeObserver(resize);
+    observer.observe(canvas);
+    signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+  }
   requestAnimationFrame(resize);
   return box;
 }
@@ -127,11 +131,11 @@ export function renderMoves(host,report){
   const moves=report.moves;
   if(!moves){host.append(make('p','There are too few market observations around publication to measure the move.'));return;}
   const verdict={
-    before:Math.round(moves.shareBefore*100)+'% of the move came before the story',
-    after:Math.round((1-moves.shareBefore)*100)+'% of the move came after the story',
+    before:Math.round(moves.shareBefore*100)+'% of the combined absolute price change was before publication',
+    after:Math.round((1-moves.shareBefore)*100)+'% of the combined absolute price change was after publication',
     flat:'Little movement either side of the story',
   }[moves.lead] ?? 'Not enough samples on both sides to compare';
-  const chip=make('p',verdict);chip.className='lead-chip'+(moves.lead==='before'?' early':'');
+  const chip=make('p',moves.lead && !moves.after.closed?'So far · '+verdict:verdict);chip.className='lead-chip'+(moves.lead==='before'?' early':'');
   const list=make('dl');
   const row=(label,value,note)=>{
     const term=make('dt',label),detail=make('dd',value);
@@ -140,7 +144,7 @@ export function renderMoves(host,report){
   };
   const span=(a,b)=>a && b?hhmm(a[0])+'–'+hhmm(b[0])+' UTC':'samples missing';
   row('3 hours before',percent(moves.before.change),span(moves.before.from,moves.before.to));
-  row(moves.after.complete?'3 hours after':'After, so far',percent(moves.after.change),span(moves.after.from,moves.after.to));
+  row(moves.after.closed?'3 hours after':'After, so far',percent(moves.after.change),span(moves.after.from,moves.after.to));
   row('Since the story',percent(moves.since.change),moves.since.to?'to '+stamp(moves.since.to[0]):'');
   const basis=report.market.kind==='pool'?'SOL/USDC pool price on Solana, five-minute closes.':'Global price across all markets from CoinGecko.';
   host.append(chip,list,make('small',basis+' Under 0.25% combined counts as little movement. Price movement alone does not establish a cause.'));
@@ -155,11 +159,12 @@ export function renderTape(host,report){
   }
   const tape=report.tape;
   if(!tape){host.append(make('p','The on-chain trade feed is unavailable right now.'));return;}
-  const reach={partial:' Part of this window is older than CoinGecko’s 24-hour trade feed reaches.',
-    none:' CoinGecko’s trade feed covers the past 24 hours, so trades around this story are no longer listed.'}[tape.coverage] ?? '';
-  const scope='Trades of '+compact(tape.minimum)+' or more in the pool within an hour of publication, largest first.';
+  const reach={partial:' CoinGecko’s recent trade feed covers only part of this window.',
+    none:' CoinGecko’s recent trade response does not reach this window.',
+    unknown:' The response did not establish complete coverage.'}[tape.coverage] ?? '';
+  const scope='Trades of '+compact(tape.minimum)+' or more returned for the pool within an hour of publication, largest first.';
   if(!tape.trades.length){
-    host.append(make('p',(tape.coverage==='none'?'':'No trades of '+compact(tape.minimum)+' or more within an hour of publication.')+reach));
+    host.append(make('p',(tape.coverage==='none'?'':'No trades of '+compact(tape.minimum)+' or more in the available part of the window.')+reach));
     return;
   }
   const table=make('table'),head=table.createTHead().insertRow(),body=table.createTBody();

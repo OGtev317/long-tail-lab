@@ -206,6 +206,7 @@ function trackingDetails(group,story){
 
 let stream,wire={stories:[],checked:null,stale:false},connection='connecting';
 let accepted=null,limit=matchMedia('(max-width: 40rem)').matches?5:12,selected=null,shown=0;
+let chartRefresh=null,chartLifecycle=null;
 const rowNodes=new Map();
 function feedArticles(){
   const filter=newsSelect.value;
@@ -251,19 +252,45 @@ function selectStory(story,user=false){
   byId('story-pair').textContent='Market around the story';byId('story-source').textContent='Loading…';
   byId('story-chart').replaceChildren(el('p','Loading the market around publication…'));
   byId('story-tape').replaceChildren(el('p','Loading trades…'));
-  request('/api/story-chart?'+q).then(report=>{
-    if(!current())return;
-    byId('story-pair').textContent=report.market.label;
-    byId('story-source').textContent=report.market.kind==='pool'?'Solana on-chain · 5-minute candles':'Global aggregate · not a Solana pool';
-    byId('story-chart').replaceChildren(storyChart(report));
-    renderMoves(moves,report);renderTape(byId('story-tape'),report);
-  }).catch(error=>{
-    if(!current())return;
-    byId('story-source').textContent='';
-    byId('story-chart').replaceChildren(el('p',error.message));
-    moves.replaceChildren(el('p','The move around publication is unavailable.'));
-    byId('story-tape').replaceChildren();
-  });
+  chartLifecycle?.abort();
+  let chartPending=false,chartSettled=false,hasChart=false;
+  chartRefresh=async()=>{
+    const host=byId('story-chart');
+    if(!current() || document.hidden || chartPending || chartSettled || host.contains(document.activeElement))return;
+    chartPending=true;
+    try{
+      const report=await request('/api/story-chart?'+q);
+      if(!current() || host.contains(document.activeElement))return;
+      const pool=report.market.kind==='pool';
+      const series=report.candles??report.points;
+      if(hasChart && !series?.length){
+        markDelay();
+        return;
+      }
+      byId('story-pair').textContent=report.market.label;
+      byId('story-source').textContent=(pool?'Solana on-chain · 5-minute candles':'Global aggregate')+
+        ' · Checked '+storyTime(report.retrieved);
+      chartLifecycle?.abort();
+      chartLifecycle=new AbortController();
+      host.replaceChildren(storyChart(report,chartLifecycle.signal));
+      renderMoves(moves,report);renderTape(byId('story-tape'),report);
+      hasChart=Boolean(series?.length);
+      chartSettled=hasChart && report.retrieved>=report.until &&
+        (pool?Boolean(report.tape):report.asset.id!=='solana');
+    }catch(error){
+      if(!current())return;
+      if(hasChart){markDelay();return;}
+      byId('story-source').textContent='';
+      host.replaceChildren(el('p',error.message));
+      moves.replaceChildren(el('p','The move around publication is unavailable.'));
+      byId('story-tape').replaceChildren();
+    }finally{chartPending=false;}
+  };
+  function markDelay(){
+    const label=byId('story-source');
+    if(!label.textContent.endsWith(' · Update delayed'))label.textContent+=' · Update delayed';
+  }
+  void chartRefresh();
   if(user && matchMedia('(max-width: 62rem)').matches)byId('story-pair').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -314,7 +341,20 @@ function renderNews(force=false){
   }
   if(!selected && visible.length)selectStory(visible[0]);
 }
-newsSelect.onchange=()=>{accepted=null;byId('news-body').scrollTop=0;renderNews(true);};
+newsSelect.onchange=()=>{
+  accepted=null;
+  byId('news-body').scrollTop=0;
+  if(selected && !feedArticles().some(story=>story.url===selected.url)){
+    selected=null;shown++;chartRefresh=null;chartLifecycle?.abort();
+    byId('story-pair').textContent='Market around the story';
+    byId('story-source').textContent='';
+    byId('story-chart').replaceChildren(el('p','Select a headline to see its market.'));
+    byId('story-facts').replaceChildren(el('p','Select a headline to check it.'));
+    byId('story-tape').replaceChildren(el('p','Trades appear for SOL stories.'));
+  }
+  renderNews(true);
+};
+setInterval(()=>chartRefresh?.(),60000);
 byId('wire-more').onclick=()=>{limit+=10;renderNews(true);};
 byId('wire-new').onclick=()=>{byId('news-body').scrollTop=0;renderNews(true);byId('news-body').querySelector('.news-row')?.focus();};
 function connectWire(){

@@ -66,13 +66,13 @@ test('the move is split at publication, and a missing or stale sample leaves tha
   assert.equal(priceMoves(gap,publication,publication+chartSpan).before.to,null);
   assert.equal(priceMoves(series(()=>100.01),publication,publication+chartSpan).lead,'flat');
   const hourly=priceMoves(series(path,{every:hour}),publication,publication+chartSpan);
-  assert.equal(hourly.tolerance,2*hour);assert.notEqual(hourly.before.change,null);
+  assert.notEqual(hourly.before.change,null,'hourly observations can align with the window boundaries');
   assert.equal(priceMoves([[publication,1]],publication,publication+hour),null);
   const fresh=priceMoves(series(path,{to:publication}),publication,publication+2*minute);
   assert.equal(fresh.after.change,null,'no sample after publication yet');assert.equal(fresh.since.change,null);assert.equal(fresh.lead,null);
 });
 
-const trade=(time,usd,bought,seed)=>({type:'trade',attributes:{tx_hash:key(64,seed),block_timestamp:new Date(time).toISOString(),block_number:400000000+seed,
+const trade=(time,usd,bought,seed)=>({id:'solana_fixture_'+seed,type:'trade',attributes:{tx_hash:key(64,seed),block_timestamp:new Date(time).toISOString(),block_number:400000000+seed,
   volume_in_usd:String(usd),from_token_address:bought?usdc:sol,to_token_address:bought?sol:usdc,
   from_token_amount:bought?String(usd):String(usd/140),to_token_amount:bought?String(usd/140):String(usd)}});
 
@@ -80,8 +80,10 @@ test('the tape keeps the largest trades within an hour of publication and says h
   const now=publication+2*hour;
   const rows=[trade(publication-2*hour,9e6,true,1),trade(publication+61*minute,8e6,true,2),
     ...Array.from({length:10},(_,i)=>trade(publication-50*minute+i*10*minute,60000+i*1000,i%2===0,10+i))];
-  const tape=largestTrades({data:rows},publication,now);
+  const tape=largestTrades({data:rows,meta:{next_cursor:null}},publication,now);
   assert.equal(tape.coverage,'full');
+  assert.equal(largestTrades({data:[]},publication,now).coverage,'unknown');
+  assert.equal(largestTrades({data:[trade(publication,60000,true,90)],meta:{next_cursor:'next'}},publication,now).coverage,'partial');
   assert.deepEqual(tape.trades.map(t=>t.usd),[69000,68000,67000,66000,65000,64000,63000,62000]);
   assert.equal(tape.trades[0].side,'sell');assert.equal(tape.trades[1].side,'buy');
   assert.ok(Math.abs(tape.trades[1].sol-68000/140)<1e-9);assert.equal(tape.trades[1].usdc,68000);
@@ -101,7 +103,8 @@ function provider(overrides={}){
     if(request===discoveryPath){if(overrides.discovery)throw Error('down');return listing;}
     if(request.includes('/ohlcv/')){
       if(overrides.chart)throw Error('down');
-      return {data:{attributes:{ohlcv_list:series(path,{to:publication+chartSpan-5*minute}).reverse().map(([time,price])=>[time/1000,price,price,price,price,10])}}};
+      return {meta:{base:{address:usdc},quote:{address:overrides.wrongMint?sol+'x':sol}},
+        data:{attributes:{ohlcv_list:series(path,{to:publication+chartSpan-5*minute}).reverse().map(([time,price])=>[time/1000,price,price,price,price,10])}}};
     }
     if(request.includes('/trades?'))return {data:[trade(publication+5*minute,75000,true,5)]};
     if(request.includes('/market_chart/range?'))return {prices:series(()=>1)};
@@ -145,4 +148,48 @@ test('other assets chart the labelled global price, and an unavailable pool or c
   const blank=provider({chart:true}),partial=createStoryCharts({read:blank.read,clock:()=>now});
   const missing=await partial(story,[solanaAsset]);
   assert.equal(missing.candles,null);assert.equal(missing.moves,null);assert.equal(missing.tape.trades.length,1);
+});
+
+test('a closed clock window still needs a nearby endpoint to report a measured move',()=>{
+  const points=[[publication-3*hour,100],[publication,101],[publication+30*minute,110]];
+  const moves=priceMoves(points,publication,publication+3*hour);
+  assert.equal(moves.before.change!==null,true);
+  assert.deepEqual(moves.after,{change:null,from:[publication,101],to:null,closed:true,complete:false});
+  assert.equal(moves.lead,null);
+  const preOnly=priceMoves([[publication-3*minute,100],[publication-2*minute,101]],publication,publication+minute);
+  assert.equal(preOnly.after.change,null);
+  assert.equal(preOnly.since.change,null);
+});
+
+test('the tape validates the dollar threshold and distinct provider trade IDs',()=>{
+  const below=trade(publication,49999,true,1),hit=trade(publication,50000,true,2);
+  const shared={...hit,id:'solana_another_trade',attributes:{...hit.attributes,volume_in_usd:'52000'}};
+  const r=largestTrades({data:[below,hit,hit,shared]},publication,publication+hour);
+  assert.deepEqual(r.trades.map(row=>row.usd),[52000,50000]);
+  assert.equal(largestTrades({data:[hit,{...shared,id:hit.id}]},publication,publication+hour),null);
+});
+
+test('an unfinished candle cannot extend the story window and a wrong mint cannot label the chart',async()=>{
+  const mid=publication+2*minute;
+  const response={data:{attributes:{ohlcv_list:[[publication/1000,100,100,100,100,10]]}}};
+  assert.deepEqual(candles(response,publication,mid),[]);
+  assert.equal(candles(response,publication,publication+5*minute).length,1);
+
+  const bad=provider({wrongMint:true}),charts=createStoryCharts({read:bad.read,clock:()=>publication+hour});
+  const report=await charts(story,[solanaAsset]);
+  assert.equal(report.candles,null);
+  assert.equal(report.moves,null);
+});
+
+test('a closed SOL window retries a temporary global fallback',async()=>{
+  let now=publication+chartSpan+minute,down=true;
+  const ok=provider(),read=async path=>{
+    if(path===discoveryPath && down)throw Error('unavailable');
+    return ok.read(path);
+  };
+  const chart=createStoryCharts({read,clock:()=>now});
+  assert.equal((await chart(story,[solanaAsset])).market.kind,'global');
+  now+=minute;
+  down=false;
+  assert.equal((await chart(story,[solanaAsset])).market.kind,'pool');
 });
