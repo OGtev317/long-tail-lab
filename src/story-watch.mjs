@@ -1,5 +1,5 @@
 import {priceHistory} from './price-history.mjs';
-import {marketNews,namesAsset,solanaAsset} from './coverage.mjs';
+import {marketNews,namesAsset,namesSolana,solanaAsset} from './coverage.mjs';
 
 const views=['coins','movers','pools'];
 const week=7*86400000;
@@ -55,9 +55,11 @@ export function createWatcher({feed,read,loadAssets,save=async()=>{},now=Date.no
     allowed.set(solanaAsset.id,solanaAsset);
     for(const key of Object.keys(next.cards)){
       if(!views.includes(key)){delete next.cards[key];continue;}
-      if(catalog)next.cards[key].stories=next.cards[key].stories.filter(story=>{
+      next.cards[key].stories=next.cards[key].stories.filter(story=>{
+        if(!story.direct || !namesSolana(story.title))return false;
+        if(!catalog)return true;
         const asset=allowed.get(story.coin);
-        return asset && story.direct && namesAsset(story.title,asset);
+        return asset && namesAsset(story.title,asset);
       });
     }
     if(discover){

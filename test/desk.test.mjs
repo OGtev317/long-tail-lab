@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {answer,dailyVolume,pulse,trendPath} from '../src/desk.mjs';
+import {assetInCatalog} from '../src/markets-feed.mjs';
 import {sampleMint} from '../src/sample.mjs';
 const start=Date.UTC(2026,11,2)/1000;
 const now=(start+7200)*1000;
@@ -48,16 +49,23 @@ test('discovery preserves trending order, rejects foreign IDs and leaves missing
 });
 
 test('follow-up questions recheck the last ecosystem asset before making a provider request',async()=>{
-  let listed=true;
-  const assetFor=coin=>coin==='jupiter-exchange-solana' && listed ? {id:coin,name:'Jupiter',symbol:'JUP'} : null;
+  const jupiter={id:'jupiter-exchange-solana',name:'Jupiter',symbol:'JUP'};
+  let catalog=[jupiter];
+  const assetFor=(coin,options)=>assetInCatalog(catalog,coin,options);
   const read=async path=>{
     assert.match(path,/ids=jupiter-exchange-solana&/);
     return {'jupiter-exchange-solana':{usd:1,usd_24h_vol:200,last_updated_at:start}};
   };
-  const first=await answer('What is the price of jupiter-exchange-solana?',read,now,null,assetFor);
+  const first=await answer('What is the price of JUP?',read,now,null,assetFor);
+  assert.equal(first.coin,jupiter.id);
   const next=await answer('What about its volume?',read,now,first.coin,assetFor);
   assert.match(next.title,/jupiter-exchange-solana 24h volume is \$200/);
   assert.deepEqual((await answer('And its volume?',noRead,now,'x&ids=y')).sources,[]);
-  listed=false;
+  catalog=[{id:'another',name:'Another token',symbol:jupiter.id.toUpperCase()}];
   assert.deepEqual((await answer('And its volume?',noRead,now,first.coin,assetFor)).sources,[]);
+  catalog=[jupiter,{id:'different-jup',name:'Another Jupiter',symbol:'JUP'}];
+  await assert.rejects(answer('Price of JUP',noRead,now,null,assetFor),/matches multiple/);
+  assert.equal((await answer('Price of jupiter-exchange-solana',read,now,null,assetFor)).coin,jupiter.id);
+  catalog=null;
+  await assert.rejects(answer('Price of JUP',noRead,now,null,assetFor),/list is unavailable/);
 });

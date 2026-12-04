@@ -32,7 +32,7 @@ test('one server cycle serves concurrent readers, refreshes a specific story, an
   const read=async path=>{
     if(path.startsWith('/news?')){
       newsCalls++;if(failNews)throw Error('offline');
-      return [{...article('one','USDC price recovers'),type:'news',related_coin_ids:['usd-coin'],posted_at:new Date(start-300000).toISOString(),source_name:'Example'}];
+      return [{...article('one','USDC price recovers on Solana'),type:'news',related_coin_ids:['usd-coin'],posted_at:new Date(start-300000).toISOString(),source_name:'Example'}];
     }
     if(path.includes('/market_chart?'))return {prices:[[start-360000,1.5],[start-240000,1.6]]};
     return {'usd-coin':{usd:price,last_updated_at:clock/1000}};
@@ -55,7 +55,7 @@ test('discovery falls back to further card members when first-ranked assets have
   const watcher=createWatcher({now:()=>start,feed:async()=>({rows:assets}),loadAssets:async()=>assets,read:async path=>{
     if(path.startsWith('/news?')){
       if(!path.includes('coin_id=delta&'))return [];
-      return ['one','two','three'].map(id=>({...article(id,'Delta price climbs'),type:'news',source_name:'Example',related_coin_ids:['delta'],posted_at:new Date(start-2000).toISOString()}));
+      return ['one','two','three'].map(id=>({...article(id,'Delta price climbs on Solana'),type:'news',source_name:'Example',related_coin_ids:['delta'],posted_at:new Date(start-2000).toISOString()}));
     }
     if(path.includes('market_chart'))return {prices:[]};
     return {delta:{usd:8,last_updated_at:start/1000}};
@@ -67,13 +67,14 @@ test('discovery falls back to further card members when first-ranked assets have
 });
 
 test('restoring the watch file cannot reauthorize quote reads for assets outside the current catalog',async()=>{
-  const dropped={...article('outside','Bitcoin market news'),coin:'bitcoin',metric:'price',direct:true};
-  const kept={...article('inside','USDC recovers'),coin:'usd-coin',metric:'price',direct:true};
+  const dropped={...article('outside','Bitcoin market news on Solana'),coin:'bitcoin',metric:'price',direct:true};
+  const offChain={...article('off-chain','USDC activity on Ethereum'),coin:'usd-coin',metric:'price',direct:true};
+  const kept={...article('inside','USDC recovers on Solana'),coin:'usd-coin',metric:'price',direct:true};
   const requests=[];
-  const watcher=createWatcher({now:()=>start,initial:{discovered:start-60000,cards:{coins:{stories:[dropped,kept]}}},
+  const watcher=createWatcher({now:()=>start,initial:{discovered:start-60000,cards:{coins:{stories:[dropped,offChain,kept]}}},
     feed:async()=>assert.fail('not due'),loadAssets:async()=>[asset],read:async path=>{requests.push(path);return {};}});
   const result=await watcher.tick();
-  assert.deepEqual(result.cards.coins.stories.map(s=>s.coin),['usd-coin']);
+  assert.deepEqual(result.cards.coins.stories.map(s=>s.url),[kept.url]);
   assert.equal(requests.length,1);
   assert.match(requests[0],/^\/simple\/price\?ids=usd-coin&/);
 });
@@ -83,7 +84,7 @@ test('an unavailable asset list keeps saved stories and their first observation,
   const requests=[];
   const watcher=createWatcher({now:()=>clock,feed:async()=>({rows:[asset]}),loadAssets:async()=>listed?[asset]:null,read:async path=>{
     requests.push(path);
-    if(path.startsWith('/news?'))return [{...article('one','USDC price recovers'),type:'news',source_name:'Example',related_coin_ids:['usd-coin'],posted_at:new Date(start-300000).toISOString()}];
+    if(path.startsWith('/news?'))return [{...article('one','USDC price recovers on Solana'),type:'news',source_name:'Example',related_coin_ids:['usd-coin'],posted_at:new Date(start-300000).toISOString()}];
     if(path.includes('/market_chart?'))return {prices:[]};
     return {'usd-coin':{usd:1,last_updated_at:clock/1000}};
   }});

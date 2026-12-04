@@ -4,7 +4,7 @@ import {isAddress, windowClose} from './market.mjs';
 export const trendPath = '/onchain/networks/solana/trending_pools?duration=24h&page=1';
 const aliases = new Map(Object.entries({sol:'solana', usdc:'usd-coin'}));
 const usd = n => n.toLocaleString('en-US', {style:'currency', currency:'USD', maximumSignificantDigits:8});
-const guide = 'Try “What is the price of SOL?”, “24h volume of SOL”, “Trending Solana pools”, or “Busiest hour for pool <Solana pool address>”. For other listed Solana ecosystem assets, enter the CoinGecko coin ID.';
+const guide = 'Try “What is the price of SOL?”, “24h volume of SOL”, “Trending Solana pools”, or “Busiest hour for pool <Solana pool address>”. For other listed Solana assets, enter the ticker or CoinGecko ID.';
 export const scopeMessage = 'Choose SOL or an asset listed in the Solana ecosystem market desk.';
 
 function missing(message) { return {title:message, sources:[]}; }
@@ -65,7 +65,8 @@ export async function answer(question, read, now = Date.now(), previousCoin = nu
   }
   let text = q.toLowerCase().replace(/^(?:what is|what's|show me|give me) (?:the )?/, '').replace(/\s+(?:right now|now)$/, '');
   const followup=text.match(/^(?:(?:what about|and) )?(?:its |the )?(news|price|volume|24h volume|change|24h change)$/);
-  if (followup && isCoinId(previousCoin)) {
+  const hasContext=Boolean(followup && isCoinId(previousCoin));
+  if (hasContext) {
     const kind=followup[1].replace(/^(volume|change)$/,'24h $1');
     text=kind+' of '+previousCoin;
   }
@@ -76,10 +77,10 @@ export async function answer(question, read, now = Date.now(), previousCoin = nu
   if (!forward && !reverse) return missing(guide);
   const kind = forward ? forward[1] : reverse[2];
   const name = forward ? forward[2] : reverse[1];
-  const coin = aliases.get(name) || name;
-  const asset = await assetFor(coin);
+  const asset = await assetFor(aliases.get(name) || name,{allowTicker:!hasContext});
   if(!asset) return missing(scopeMessage);
   if(kind==='news')return marketNews(asset,read,now);
+  const coin=asset.id;
   const path = '/simple/price?ids='+coin+'&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true';
   const result = (await read(path))?.[coin];
   const value = result?.[{'price':'usd','24h volume':'usd_24h_vol','24h change':'usd_24h_change'}[kind]];

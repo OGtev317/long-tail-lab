@@ -8,6 +8,8 @@ export function namesAsset(title,asset){
     (asset.symbol?.length>=2 && headline.includes(words(asset.symbol.toUpperCase())));
 }
 
+export const namesSolana = title => typeof title==='string' && namesAsset(title,solanaAsset);
+
 function articleImage(value) {
   if (typeof value !== 'string' || !URL.canParse(value)) return null;
   const url=new URL(value);
@@ -28,7 +30,7 @@ function parseNews(data,now,asset){
   const stories=[], seen=new Set();
   for(const row of data){
     if(row?.type!=='news' || !Array.isArray(row.related_coin_ids) || !row.related_coin_ids.includes(asset.id))continue;
-    if(typeof row.title!=='string' || !namesAsset(row.title,asset) || typeof row.source_name!=='string' || !row.source_name.trim())continue;
+    if(!namesSolana(row.title) || !namesAsset(row.title,asset) || typeof row.source_name!=='string' || !row.source_name.trim())continue;
     const time=Date.parse(row.posted_at);
     if(!Number.isFinite(time) || time>now || time<now-7*86400000)continue;
     let url;

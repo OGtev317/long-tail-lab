@@ -30,7 +30,7 @@ test('visible readers share one check, see newer headlines and keep dated covera
 test('the wire queries named ecosystem assets, keeps their headlines and prunes assets if scope is lost',async()=>{
   let now=Date.UTC(2026,11,2,12),assets=[{id:'jupiter-exchange-solana',name:'Jupiter',symbol:'JUP'}],state;
   const paths=[];
-  const row={type:'news',title:'JUP volume rises',source_name:'Outlet',url:'https://example.org/jup',posted_at:new Date(now).toISOString(),related_coin_ids:['jupiter-exchange-solana','bitcoin']};
+  const row={type:'news',title:'JUP volume rises on Solana',source_name:'Outlet',url:'https://example.org/jup',posted_at:new Date(now).toISOString(),related_coin_ids:['jupiter-exchange-solana','bitcoin']};
   const wire=createNewsWire({loadAssets:async()=>assets,now:()=>now,read:async path=>{
     paths.push(new URL(path,'https://example.org').searchParams.get('coin_id'));
     return [row,{...row,title:'Solana activity',url:'https://example.org/not-tagged'},
@@ -39,10 +39,24 @@ test('the wire queries named ecosystem assets, keeps their headlines and prunes 
   const stop=wire.subscribe(snapshot=>{state=snapshot;});
   await wire.check();
   assert.deepEqual(paths,['solana','jupiter-exchange-solana']);
-  assert.deepEqual(state.stories.map(s=>[s.title,s.tags]),[['JUP volume rises',['jupiter-exchange-solana']]]);
+  assert.deepEqual(state.stories.map(s=>[s.title,s.tags]),[[row.title,['jupiter-exchange-solana']]]);
   assets=[];now+=60000;await wire.check();
   assert.equal(paths.at(-1),'solana');
   assert.deepEqual(state.stories,[]);
+  stop();
+});
+
+test('one wire refresh checks SOL and at most three additional ranked assets',async()=>{
+  const now=Date.UTC(2026,11,2,12);
+  const ids=['tether','usd-coin','solana','usds','chainlink','jupiter-exchange-solana'];
+  const paths=[];
+  const wire=createNewsWire({loadAssets:async()=>ids.map(id=>({id})),now:()=>now,read:async path=>{
+    paths.push(new URL(path,'https://example.org').searchParams.get('coin_id'));
+    return [];
+  }});
+  const stop=wire.subscribe(()=>{});
+  await wire.check();
+  assert.deepEqual(paths,['solana','tether','usd-coin','usds']);
   stop();
 });
 test('comparison windows identify both UTC dates across midnight',()=>{
@@ -55,13 +69,13 @@ test('an unavailable asset list keeps earlier ecosystem headlines, checks only S
   const jup={id:'jupiter-exchange-solana',name:'Jupiter',symbol:'JUP'},paths=[];
   const wire=createNewsWire({loadAssets:async()=>listed?[jup]:null,now:()=>now,read:async path=>{
     const id=new URL(path,'https://example.org').searchParams.get('coin_id');paths.push(id);
-    return id===jup.id?[{type:'news',title:'JUP volume rises',source_name:'Outlet',url:'https://example.org/jup',posted_at:new Date(now).toISOString(),related_coin_ids:[jup.id]}]:[];
+    return id===jup.id?[{type:'news',title:'JUP volume rises on Solana',source_name:'Outlet',url:'https://example.org/jup',posted_at:new Date(now).toISOString(),related_coin_ids:[jup.id]}]:[];
   }});
   const stop=wire.subscribe(snapshot=>{state=snapshot;});
   await wire.check();
   listed=false;now+=60000;await wire.check();
   assert.deepEqual(paths,['solana','jupiter-exchange-solana','solana']);
-  assert.deepEqual(state.stories.map(s=>s.title),['JUP volume rises']);
+  assert.deepEqual(state.stories.map(s=>s.title),['JUP volume rises on Solana']);
   assert.equal(state.stale,true);
   stop();
 });

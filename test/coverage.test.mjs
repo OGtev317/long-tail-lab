@@ -8,7 +8,7 @@ const row={type:'news',title:'SOL liquidity update',source_name:'Example newsroo
 test('coverage keeps recent, time-stamped exact-ID stories with distinct HTTPS publisher links',async()=>{
   const read=async path=>{
     assert.match(path,/^\/news\?coin_id=solana&/);
-    return [row,{...row,url:row.url+'#section'},{...row,url:'javascript:abc'},{...row,related_coin_ids:['bitcoin-cash']},{...row,type:'guide'},
+    return [row,{...row,url:row.url+'#section'},{...row,url:'javascript:abc'},{...row,url:row.url+'/wrong-tag',related_coin_ids:['bitcoin-cash']},{...row,type:'guide'},
       {...row,url:row.url+'/other',title:'Bitcoin market update'},
       {...row,url:row.url+'/ambiguous',title:'Shares at a sol per unit'},
       {...row,posted_at:new Date(now+1000).toISOString()},{...row,posted_at:new Date(now-8*86400000).toISOString()}];
@@ -18,6 +18,14 @@ test('coverage keeps recent, time-stamped exact-ID stories with distinct HTTPS p
   await assert.rejects(marketNews({id:'x&test'},()=>assert.fail()),RangeError);
   assert.deepEqual((await marketNews(solanaAsset,async()=>[],now)).stories,[]);
   await assert.rejects(marketNews(solanaAsset,async()=>({}),now),/unreadable/);
+});
+
+test('a tagged stablecoin headline has to name Solana or SOL',async()=>{
+  const tether={id:'tether',name:'Tether',symbol:'USDT'};
+  const titles=['Tether mints USDT on Tron','USDT liquidity deepens on Solana','Tether liquidity improves against SOL','Tether announces a new SOLution'];
+  const read=async()=>titles.map((title,i)=>({...row,title,url:row.url+i,related_coin_ids:['tether']}));
+  const {stories}=await marketNews(tether,read,now);
+  assert.deepEqual(stories.map(story=>story.title),titles.slice(1,3));
 });
 test('publication requires surrounding actual samples within the gap limit',()=>{
   const points=[[100,1],[200,2],[700,7]];

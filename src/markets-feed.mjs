@@ -1,6 +1,15 @@
 import {pulse} from './desk.mjs';
 import {isCoinId} from './coverage.mjs';
 
+export function assetInCatalog(catalog,id,{allowTicker=false}={}){
+  if(!catalog) throw RangeError('The Solana ecosystem list is unavailable. Try SOL or check again shortly.');
+  const exact=catalog.find(asset=>asset.id===id);
+  if(exact || !allowTicker)return exact ?? null;
+  const matches=catalog.filter(asset=>asset.symbol.toLowerCase()===id);
+  if(matches.length>1)throw RangeError('That ticker matches multiple Solana ecosystem assets. Enter the CoinGecko ID.');
+  return matches[0] ?? null;
+}
+
 const groups = new Map([
   ['coins', ['Solana ecosystem', 'solana-ecosystem']],
   ['movers', ['Biggest ecosystem moves', 'solana-ecosystem']]
