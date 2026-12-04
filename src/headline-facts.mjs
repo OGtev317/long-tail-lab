@@ -3,8 +3,9 @@ import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {namesAsset,namesSolana,solanaAsset} from './coverage.mjs';
 
-const hour=3600000,week=168*hour;
-const version='headline-market-v1';
+const minute=60000,hour=60*minute,week=168*hour;
+const publicationTolerance=10*minute;
+const version='headline-market-v2';
 const metrics={price:['prices','USD price'],volume:['total_volumes','rolling 24-hour USD trading volume'],
   cap:['market_caps','USD market cap']};
 const windows=new Map([
@@ -107,10 +108,12 @@ function compare(claim,series,time,source){
   const points=observations(series?.[key]);
   const end=points.findLast(([stamp])=>stamp<=time);
   const base={...claim,label,source};
-  if(!end || time-end[0]>hour)return {...base,status:'unavailable'};
+  if(!end)return {...base,status:'unavailable'};
+  if(time-end[0]>publicationTolerance)return {...base,status:'unavailable',reason:'stale-publication',
+    latestSample:end[0],publicationTolerance};
   const anchor=end[0]-claim.hours*hour;
   const start=claim.hours?points.findLast(([stamp])=>stamp<=anchor):null;
-  if(claim.hours && (!start || anchor-start[0]>5*60000))return {...base,status:'unavailable'};
+  if(claim.hours && (!start || anchor-start[0]>5*minute))return {...base,status:'unavailable'};
   const observed=start?(end[1]/start[1]-1)*100:end[1];
   if(!Number.isFinite(observed))return {...base,status:'unavailable'};
   const difference=Math.abs(observed-claim.stated);

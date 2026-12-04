@@ -110,3 +110,24 @@ test('gaps, conflicting samples, and provider failures withhold verdicts and exp
   assert.equal((await get(story,[solanaAsset])).checks[0].status,'matches');
   assert.equal(calls,5);
 });
+
+test('a stale pre-publication sample cannot issue a verdict even if a later sample matches',async t=>{
+  const minute=60000,publication=Date.UTC(2026,11,3,22,54);
+  const story={...headline('SOL jumps 8%'),time:publication};
+  let stamp=publication-54*minute,clock=publication+hour;
+  const config=await fixture(t,async path=>path.includes('/market_chart/range')?{
+    prices:[[stamp-24*hour,100],[stamp,stamp===publication-54*minute?105.69:107.86],[publication+minute,108]]
+  }:null);
+  const get=createHeadlineFacts({...config,clock:()=>clock});
+  const stale=(await get(story,[solanaAsset])).checks[0];
+  assert.deepEqual([stale.status,stale.reason,stale.latestSample],['unavailable','stale-publication',stamp]);
+  assert.equal(stale.observed,undefined);
+  assert.deepEqual(await readdir(config.directory),[]);
+  stamp=publication-10*minute-1;clock+=60001;
+  assert.equal((await get(story,[solanaAsset])).checks[0].status,'unavailable');
+  stamp=publication-10*minute;clock+=60001;
+  const fresh=(await get(story,[solanaAsset])).checks[0];
+  assert.equal(fresh.status,'matches');
+  assert.equal(fresh.end[0],stamp);
+  assert.ok(Math.abs(fresh.observed-7.86)<1e-9);
+});

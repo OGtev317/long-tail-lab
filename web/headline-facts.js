@@ -20,7 +20,11 @@ function addChecks(host,facts){
     item.append(el('strong',check.assumed && check.status==='matches'?'Matches this comparison':labels[check.status]),
       document.createTextNode(' · “'+check.clause+'”'));
     if(check.status==='unavailable'){
-      item.append(el('small','Too few comparable CoinGecko samples for the '+scope+'.'));
+      const reason=check.reason==='stale-publication' ?
+        'Latest pre-publication sample was '+stamp(check.latestSample)+'. A verdict needs a sample within '+
+          check.publicationTolerance/60000+' minutes of publication.' :
+        'Too few comparable CoinGecko samples for the '+scope+'.';
+      item.append(el('small',reason));
     }else{
       const value=check.hours?percent(check.observed)+' in '+check.label:check.label+' '+usd.format(check.observed);
       item.append(el('small',value+' · '+scope+'.'));
