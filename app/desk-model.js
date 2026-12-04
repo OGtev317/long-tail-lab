@@ -24,6 +24,13 @@ export function money(value,compactForm=false){
 }
 
 export const sameVersion=(a,b)=>Boolean(a && b) && a.url===b.url && a.title===b.title && a.time===b.time;
+// The selected headline as the feed has it now (fresh observations and follow-up status), and a
+// newer edition of it if the publisher revised the headline.
+export const liveStory=(stories,selected)=>selected?(stories.find(story=>sameVersion(story,selected)) ?? selected):null;
+export function revisedStory(stories,selected){
+  const latest=selected && stories.find(story=>story.url===selected.url);
+  return latest && !sameVersion(latest,selected)?latest:null;
+}
 export const storyKey=story=>story?JSON.stringify([story.url,story.title,story.time]):null;
 export const storyQuery=story=>new URLSearchParams({url:story.url,title:story.title,time:String(story.time)}).toString();
 
@@ -117,7 +124,7 @@ export function tapeView(report){
     pool:'https://www.geckoterminal.com/solana/pools/'+report.market.pool,
     rows:tape.trades.map(trade=>{
       const gap=Math.round((trade.time-report.publication)/minute);
-      return {key:trade.signature+'|'+trade.time,time:secondsOnly.format(trade.time),
+      return {key:trade.id ?? trade.signature+'|'+trade.time,time:secondsOnly.format(trade.time),
         gap:gap===0?'at publication':Math.abs(gap)+' min '+(gap<0?'before':'after'),
         side:trade.side,trade:(trade.side==='buy'?'Bought ':'Sold ')+amount(trade.sol)+' SOL',value:compact(trade.usd),
         explorer:'https://explorer.solana.com/tx/'+trade.signature};

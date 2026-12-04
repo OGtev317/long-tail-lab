@@ -111,7 +111,7 @@ export function largestTrades(response,publication,now){
        !a || !isBase58Bytes(a.tx_hash,64) || !Number.isFinite(time) || !Number.isFinite(usd) || usd<0 ||
        ![sol,usdc].includes(from) || ![sol,usdc].includes(to) || from===to)return null;
     const bought=to===sol;
-    const trade={signature:a.tx_hash,time,usd,slot:Number.isSafeInteger(a.block_number)?a.block_number:null,side:bought?'buy':'sell',
+    const trade={id,signature:a.tx_hash,time,usd,slot:Number.isSafeInteger(a.block_number)?a.block_number:null,side:bought?'buy':'sell',
       sol:number(bought?a.to_token_amount:a.from_token_amount),usdc:number(bought?a.from_token_amount:a.to_token_amount)};
     if(rows.has(id) && JSON.stringify(rows.get(id))!==JSON.stringify(trade))return null;
     rows.set(id,trade);

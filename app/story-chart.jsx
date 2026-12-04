@@ -1,12 +1,13 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {candleText,hhmm,hour,pointText,price,step} from './desk-model';
 
 // Candles (or global price samples) six hours either side of publication, the three-hour windows
 // shaded and the story pinned at its publication minute. A chosen candle stays chosen across refreshes.
 export function StoryChart({report}){
   const bars=report.candles,samples=report.points,series=bars ?? samples;
-  const canvasRef=useRef(null);
+  // The canvas element, kept in state: it appears only once there is something to draw.
+  const [canvas,setCanvas]=useState(null);
   const [size,setSize]=useState(null);
   const [picked,setPicked]=useState(null);
   const timeOf=i=>bars?bars[i].time:samples[i][0];
@@ -25,7 +26,6 @@ export function StoryChart({report}){
   },[series]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(()=>{
-    const canvas=canvasRef.current;
     if(!canvas || typeof ResizeObserver!=='function')return;
     const resize=()=>{
       const width=Math.round(canvas.clientWidth);
@@ -34,7 +34,7 @@ export function StoryChart({report}){
     const observer=new ResizeObserver(resize);
     observer.observe(canvas);resize();
     return ()=>observer.disconnect();
-  },[]);
+  },[canvas]);
 
   const geometry=()=>{
     const {W,H}=size,{low,high}=scale,{from,until}=report;
@@ -44,7 +44,7 @@ export function StoryChart({report}){
   };
 
   useEffect(()=>{
-    const canvas=canvasRef.current,ctx=canvas?.getContext('2d');
+    const ctx=canvas?.getContext('2d');
     if(!ctx || !size || !scale)return;
     const dpr=window.devicePixelRatio || 1,g=geometry(),{W,H}=g,{from,until,publication:pin}=report;
     canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);canvas.style.height=H+'px';
@@ -97,8 +97,8 @@ export function StoryChart({report}){
   }
   const describe=i=>bars?candleText(bars[i]):pointText(samples[i]);
   const choose=event=>{
-    if(!size)return;
-    const rect=canvasRef.current.getBoundingClientRect(),g=geometry();
+    if(!size || !canvas)return;
+    const rect=canvas.getBoundingClientRect(),g=geometry();
     const target=(event.clientX-rect.left)/rect.width*g.W;
     let best=0;
     for(let i=1;i<series.length;i++)if(Math.abs(g.x(timeOf(i))-target)<Math.abs(g.x(timeOf(best))-target))best=i;
@@ -107,7 +107,7 @@ export function StoryChart({report}){
   return (
     <div className="story-chart">
       <p className="chart-readout" aria-hidden="true">{describe(index)}</p>
-      <canvas ref={canvasRef} aria-hidden="true" onPointerDown={choose}
+      <canvas ref={setCanvas} aria-hidden="true" onPointerDown={choose}
         onPointerMove={event=>{if(event.pointerType==='mouse' || event.buttons)choose(event);}} />
       <input type="range" min="0" max={series.length-1} value={index}
         aria-label={bars?'Step through five-minute candles':'Step through price samples'} aria-valuetext={describe(index)}

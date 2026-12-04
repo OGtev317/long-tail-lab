@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptStories,chartSettled,factsView,feedArticles,movesView,observationView,reactionView,tapeView,waiting} from '../app/desk-model.js';
+import {acceptStories,chartSettled,factsView,feedArticles,liveStory,movesView,observationView,reactionView,revisedStory,tapeView,waiting} from '../app/desk-model.js';
 
 const hour=3600000,now=Date.UTC(2026,11,3,14);
 const story=(slug,time,tags=['solana'],title='Solana '+slug)=>({url:'https://example.org/'+slug,title,time,tags,publisher:'Outlet'});
@@ -61,9 +61,11 @@ test('the tape explains global charts, missing feeds and coverage, and links eac
   assert.match(tapeView({market:{kind:'pool'},tape:null}).note,/unavailable/);
   assert.equal(tapeView({market:{kind:'pool'},tape:{minimum:50000,coverage:'none',trades:[]}}).note,' CoinGecko’s recent trade response does not reach this window.');
   const view=tapeView({publication:now,market:{kind:'pool',pool:'POOL'},tape:{minimum:50000,coverage:'unknown',trades:[
-    {signature:'SIG',time:now-3*60000,usd:1.21e6,side:'buy',sol:8642.93}]}});
+    {id:'solana_one',signature:'SIG',time:now-3*60000,usd:1.21e6,side:'buy',sol:8642.93},
+    {id:'solana_two',signature:'SIG',time:now-3*60000,usd:60000,side:'sell',sol:420}]}});
   assert.match(view.note,/\$50K or more.*did not establish complete coverage/);
-  assert.deepEqual(view.rows[0],{key:'SIG|'+(now-180000),time:'13:57:00',gap:'3 min before',side:'buy',trade:'Bought 8,642.9 SOL',value:'$1.21M',explorer:'https://explorer.solana.com/tx/SIG'});
+  assert.deepEqual(view.rows.map(row=>row.key),['solana_one','solana_two'],'swaps sharing a signature keep distinct keys');
+  assert.deepEqual(view.rows[0],{key:'solana_one',time:'13:57:00',gap:'3 min before',side:'buy',trade:'Bought 8,642.9 SOL',value:'$1.21M',explorer:'https://explorer.solana.com/tx/SIG'});
   assert.equal(view.pool,'https://www.geckoterminal.com/solana/pools/POOL');
 });
 
@@ -101,4 +103,17 @@ test('observations report the price since the pre-publication sample and the fir
   assert.ok(view.lines.includes('+6.00% in asset price since the pre-publication sample'));
   assert.ok(view.lines.some(line=>line.startsWith('First tracked: $104 at ') && line.endsWith('Change since tracking began: 1.92%.')));
   assert.equal(view.claim.link,'/claim?id=abc');assert.match(view.claim.question,/^Volume follow-up due /);
+});
+
+test('the selected headline is shown as the feed has it now, and only a revision replaces the selection',()=>{
+  const claim={id:'abc',status:'pending',next:now+hour};
+  const selected={...story('a',now),direct:true,coin:'solana',claim,last:{time:now,value:108}};
+  const polled=[{...selected,last:{time:now+120000,value:112}}];
+  assert.equal(liveStory(polled,selected).last.value,112,'a new observation shows without a new selection');
+  assert.equal(revisedStory(polled,selected),null,'same headline and claim: no new selection, no new requests');
+  const revised=[{...selected,title:'Solana a, updated'}];
+  assert.equal(revisedStory(revised,selected).title,'Solana a, updated');
+  assert.equal(liveStory(revised,selected),selected,'a revision is shown once it is selected');
+  assert.equal(liveStory([],selected),selected,'a headline that left the feed stays on screen');
+  assert.equal(liveStory(polled,null),null);
 });

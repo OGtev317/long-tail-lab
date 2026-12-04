@@ -86,6 +86,10 @@ test('the tape keeps the largest trades within an hour of publication and says h
   assert.equal(largestTrades({data:[trade(publication,60000,true,90)],meta:{next_cursor:'next'}},publication,now).coverage,'partial');
   assert.deepEqual(tape.trades.map(t=>t.usd),[69000,68000,67000,66000,65000,64000,63000,62000]);
   assert.equal(tape.trades[0].side,'sell');assert.equal(tape.trades[1].side,'buy');
+  assert.equal(tape.trades[0].id,'solana_fixture_19','each trade carries CoinGecko’s trade ID');
+  const twin={...rows[5],id:'solana_twin',attributes:{...rows[5].attributes,volume_in_usd:'61000'}};
+  const twins=largestTrades({data:[rows[5],twin],meta:{next_cursor:null}},publication,now).trades;
+  assert.deepEqual(twins.map(t=>t.id).sort(),[rows[5].id,'solana_twin'].sort(),'two swaps in one transaction stay two rows');
   assert.ok(Math.abs(tape.trades[1].sol-68000/140)<1e-9);assert.equal(tape.trades[1].usdc,68000);
   const capped=Array.from({length:300},(_,i)=>trade(publication-10*minute+i*1000,60000,true,100+i));
   assert.equal(largestTrades({data:capped},publication,now).coverage,'partial');

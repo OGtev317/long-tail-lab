@@ -1,8 +1,8 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {StoryChart} from './story-chart';
-import {acceptStories,chartSettled,factsView,feedArticles,logoIds,marketFilters,movesView,observationView,pairLogoIds,
-  reactionView,sameVersion,sourceLine,storyKey,storyQuery,storyTime,tapeView,waiting,wireStatus} from './desk-model';
+import {acceptStories,chartSettled,factsView,feedArticles,liveStory,logoIds,marketFilters,movesView,observationView,pairLogoIds,
+  reactionView,revisedStory,sourceLine,storyKey,storyQuery,storyTime,tapeView,waiting,wireStatus} from './desk-model';
 
 async function request(path,signal){
   const response=await fetch(path,{headers:{'X-Pool-Brief':'desk'},signal});
@@ -52,10 +52,10 @@ function useWire(visible){
 }
 
 function CoinLogo({url}){
-  const [failed,setFailed]=useState(false);
-  if(!url || failed)return null;
+  const [failed,setFailed]=useState(null);
+  if(!url || failed===url)return null;
   return <img className="coin-logo" alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-    width={20} height={20} src={url} onError={()=>setFailed(true)} />;
+    width={20} height={20} src={url} onError={()=>setFailed(url)} />;
 }
 
 function Outside({href,children,className}){
@@ -163,12 +163,13 @@ function Tape({chart}){
 }
 
 function StoryCard({story}){
-  const [thumb,setThumb]=useState(true);
+  const [failed,setFailed]=useState(null);
   return (
     <div className="story-card">
       <small>{story.publisher+' · '+storyTime(story.time)}</small>
       <h3>{story.title}</h3>
-      {story.image && thumb && <img className="story-thumb" alt="" loading="lazy" referrerPolicy="no-referrer" src={story.image} onError={()=>setThumb(false)} />}
+      {story.image && failed!==story.image && <img className="story-thumb" alt="" loading="lazy" referrerPolicy="no-referrer"
+        src={story.image} onError={()=>setFailed(story.image)} />}
       <Outside href={story.url}>{'Read at '+story.publisher}</Outside>
     </div>
   );
@@ -205,11 +206,12 @@ export function NewsDesk(){
     const reading=Boolean(host) && (host.scrollTop>4 || host.contains(document.activeElement));
     setAccepted(prior=>acceptStories(prior,stories,{reading}));
   },[stories]);
-  // A revised headline is checked again; a new follow-up status replaces the old one in place.
+  // A revised headline becomes a new selection and is checked again. Everything else about the
+  // selected headline (observations, follow-up status) is read from the current feed below.
   useEffect(()=>{
     if(!selected){if(shown.length)setSelected(shown[0]);return;}
-    const latest=stories.find(story=>story.url===selected.url);
-    if(latest && (!sameVersion(latest,selected) || JSON.stringify(latest.claim)!==JSON.stringify(selected.claim)))setSelected(latest);
+    const revised=revisedStory(stories,selected);
+    if(revised)setSelected(revised);
   },[stories,shown,selected]);
 
   useEffect(()=>{
@@ -264,6 +266,7 @@ export function NewsDesk(){
     setAccepted(acceptStories(accepted,stories,{force:true}));
     requestAnimationFrame(()=>listRef.current?.querySelector('.news-row')?.focus());
   };
+  const live=liveStory(stories,selected);
   const partial=wire.stale || (watchState.failed && filter!=='all');
   const current=!selected?{status:'idle'}:chart.key===key?chart:{status:'loading'};
   const factsNow=facts.key===key?facts:{status:'loading'};
@@ -318,10 +321,10 @@ export function NewsDesk(){
       <aside className="term-facts" aria-label="Selected story">
         <div id="story-facts">
           {!selected?<p>Select a headline to check it.</p>:<>
-            <StoryCard story={selected} />
+            <StoryCard story={live} />
             <Moves chart={current} />
-            <HeadlineFacts facts={factsNow} reaction={selected.claim} onRetry={()=>setRetry(count=>count+1)} />
-            {selected.direct && <Observations story={selected} watch={watch} />}
+            <HeadlineFacts facts={factsNow} reaction={live.claim} onRetry={()=>setRetry(count=>count+1)} />
+            {live.direct && <Observations story={live} watch={watch} />}
           </>}
         </div>
       </aside>
