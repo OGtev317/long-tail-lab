@@ -210,7 +210,13 @@ test('a story discovered after its window closes is marked retrospective and que
 });
 
 test('the shareable market brief uses the measured scope, usual range, concentration and source', async () => {
-  const {inputs,result}=JSON.parse(await readFile(new URL('../examples/2026-12-02-solana-app-revenue.json',import.meta.url),'utf8'));
+  // The figures Vision derived for a real follow-up on 2026-12-02, not CoinGecko's responses.
+  const result={status:'rose',before:6491866.027036235,after:12769387.089954037,
+    pools:[{name:'SOL / USDC',venue:'orca',change:6206446.701375157,shareOfGains:0.98867795729711},
+      {name:'SOL / USDC',venue:'raydium',change:71074.3615426466,shareOfGains:0.01132204270288997}],
+    usual:{status:'measured',complete:7,after:{position:'within',min:3883364.683596939,max:28084530.47401116}},
+    window:{beforeStart:1796230800,beforeEnd:1796241600,afterStart:1796245200,afterEnd:1796256000}};
+  const inputs={story:{title:'Solana tops blockchain app revenue with $85.75 million, surpasses Hyperliquid',publisher:'COINTURK NEWS'}};
   const brief=marketBrief(result);
   assert.match(brief.movement,/\$6\.49M to \$12\.77M across two sampled SOL\/USDC pools/);
   assert.match(brief.notes[0],/within the same-hours range from 7 prior days \(\$3\.88M–\$28\.08M\)/);

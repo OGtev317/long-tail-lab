@@ -12,18 +12,14 @@ Built for the **Analytics, Data & Media** track of the December 2026 CoinGecko L
 4. **Return.** Vision rechecks every six hours for seven days. A changed observation becomes a new numbered edition, and earlier editions are kept.
 5. **Log.** Vision records when each check was due and when it ran, including a late run after a restart. The home page lists active follow-ups from the saved schedule, so rotating headlines do not drop a pending check from that list. Each follow-up shows its recent log.
 
-## Replay a real follow-up without a key
+## An example result
 
-```sh
-node src/replay-claim.mjs examples/2026-12-02-solana-app-revenue.json
-```
+"Solana tops blockchain app revenue with $85.75 million, surpasses Hyperliquid" (COINTURK NEWS, 2026-12-02 20:42 UTC). [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com).
+- SOL/USDC volume in the two sampled pools rose from $6.49M in the three hours before publication to $12.77M in the three hours after.
+- On each of the previous seven days, the same hours ranged from $3.88M to $28.08M, so the rise was within the usual range.
+- The sampled Orca pool contributed 98.9% of the combined increase.
 
-This reproduces a real result offline from CoinGecko's saved responses. The story is "Solana tops blockchain app revenue…" (2026-12-02):
-- SOL/USDC volume rose from $6.49M in the three hours before to $12.77M in the three hours after;
-- the same hours on the previous seven days ranged from $3.88M to $28.08M, so the after-window volume was within the usual range;
-- the sampled Orca pool contributed 98.9% of the combined increase.
-
-See [examples/](examples/README.md). The three-minute walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+So "trading doubled after the story" would overstate it. To replay a follow-up of your own, see [Read and share a market brief](#read-and-share-a-market-brief).
 
 ## Pool Brief, the command-line comparison
 
@@ -87,9 +83,9 @@ The home page leads with the latest complete finding. **Open chart and sources**
 
 Vision selects up to two pools that contain **both exact mints**, ranked by reported USD reserves on page one of CoinGecko’s wrapped SOL pool listing. The pool page and both token addresses in each chart are checked. Discovery and chart responses can list the pair in different orders. As soon as two pools are selected, later checks pin that selection. Each pool needs three complete hourly USD volumes before publication and three after, skipping the hour straddling publication. A returned zero is valid. Missing or duplicate hours, a different pair or a missing second pool withhold the combined conclusion. Share of gains counts only positive changes in its denominator. The finding covers the sampled pools and windows. [CoinGecko pool candles](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
 
-While the local server runs, its minute scheduler follows eligible stories even after they rotate off the cards. It handles up to two due checks per tick. It retries sparse coverage or a provider failure after 15 minutes and rechecks completed observations every six hours during the seven-day monitoring period. Opening a card reads the saved result. The desk writes numbered editions atomically to the ignored local `out/claim-history-v2/` directory. A new measured result gets a new edition. A temporary API failure keeps the prior finding available. Edition links work on the machine hosting the desk, including after a restart. Download the files below to share elsewhere.
+While the local server runs, its minute scheduler follows eligible stories even after they rotate off the cards. It handles up to two due checks per tick. It retries sparse coverage or a provider failure after 15 minutes and rechecks completed observations every six hours during the seven-day monitoring period. Opening a card reads the saved result. The desk writes numbered editions atomically to the ignored local `out/claim-history-v2/` directory. A new measured result gets a new edition. A temporary API failure keeps the prior finding available. Edition links work on the machine hosting the desk, including after a restart. The files below keep a copy outside the desk.
 
-Save **vision-claim.html** to share the dated, standalone reading view, and **vision-evidence.json** to share the original pool-selection response, candle responses, source paths, fetch times, formula version and result. With the checkout and Node installed, run the following offline from the repo root.
+Save **vision-claim.html** to share the dated, standalone reading view. Save **vision-evidence.json** to keep the original pool-selection response, candle responses, source paths, fetch times, formula version and result for your own replay. It holds CoinGecko’s own responses, which CoinGecko’s terms do not allow you to redistribute. With the checkout and Node installed, run the following offline from the repo root.
 
 ```sh
 node src/replay-claim.mjs ~/Downloads/vision-evidence.json
