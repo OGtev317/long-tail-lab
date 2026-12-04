@@ -2,7 +2,7 @@
 // - a ticket for each followed story;
 // - a timeline of its promised check;
 // - the usual-range bar (the same hours on the previous seven days);
-// - Vision's log of its own checks.
+// - SnarkBytes's log of its own checks.
 // Built with DOM and SVG APIs only. SVG colors are attributes, so a saved snapshot keeps them.
 // Every figure comes from the saved evidence the server returns.
 const SVG = 'http://www.w3.org/2000/svg';
@@ -45,10 +45,10 @@ export function windowsFor(time) {
 
 /** What a follow-up's stamp says: its state, a tone and one line about its next promise. */
 export function stateOf(claim, now) {
-  if (claim.next === null && !COMPLETE.has(claim.status)) return {stamp:'Closed',tone:'warn',note:'Vision ended its seven-day follow-up without a completed check.'};
+  if (claim.next === null && !COMPLETE.has(claim.status)) return {stamp:'Closed',tone:'warn',note:'SnarkBytes ended its seven-day follow-up without a completed check.'};
   if (claim.retrying) return {stamp:'Retrying', tone:'warn', note:'The last data request failed. Next try '+clock(claim.next)+'.'};
-  if (claim.status === 'pending') return {stamp:'Waiting', tone:'wait', note:'Vision checks at '+clock(claim.next)+', '+until(claim.next-now)+'.'};
-  if (claim.status === 'queued') return {stamp:'Queued', tone:'wait', note:'The window has closed. Vision checks at its next turn.'};
+  if (claim.status === 'pending') return {stamp:'Waiting', tone:'wait', note:'SnarkBytes checks at '+clock(claim.next)+', '+until(claim.next-now)+'.'};
+  if (claim.status === 'queued') return {stamp:'Queued', tone:'wait', note:'The window has closed. SnarkBytes checks at its next turn.'};
   if (!COMPLETE.has(claim.status)) return {stamp:'Incomplete', tone:'warn', note:'Some hours are missing, so no figure is published. Next try '+clock(claim.next)+'.'};
   const last = claim.lastCheck;
   const note = !last ? 'Checked.' : 'Checked at '+clock(last.ran)+(last.ran-last.due > LATE ? ', '+Math.round((last.ran-last.due)/60000)+' min after it was due.' : ', on time.');
@@ -128,7 +128,7 @@ export function usualBar(usual, {note = true} = {}) {
   return box;
 }
 
-/** Vision's log on the home page: what it promised across every story and how it kept those promises. */
+/** SnarkBytes's log on the home page: what it promised across every story and how it kept those promises. */
 export function promiseStrip(node, promises) {
   if (!node) return;
   node.hidden = !promises;
@@ -138,7 +138,7 @@ export function promiseStrip(node, promises) {
   if (checks) parts.push(checks+(checks === 1 ? ' check' : ' checks')+' run', (checks-late)+' on time'+(late ? ', '+late+' late' : ''));
   else parts.push('no checks due yet');
   if (next) parts.push('next check '+clock(next));
-  node.replaceChildren(el('b', 'Vision’s log'), ...parts.map(part => el('span', part)));
+  node.replaceChildren(el('b', 'SnarkBytes’s log'), ...parts.map(part => el('span', part)));
 }
 
 export function planNote(plan) {
@@ -212,11 +212,11 @@ export function usualSection(result, articleTime) {
   return section;
 }
 
-/** The follow-up page: every promise Vision made for this story and when it kept it. */
+/** The follow-up page: every promise SnarkBytes made for this story and when it kept it. */
 export function logSection(log) {
   if (!log?.length) return null;
   const section = el('section', undefined, 'promise-log');
-  section.append(el('h3', 'Vision’s log'), el('p', 'Each check Vision promised for this story, when it was due and when it ran.'));
+  section.append(el('h3', 'SnarkBytes’s log'), el('p', 'Each check SnarkBytes promised for this story, when it was due and when it ran.'));
   const list = el('ol');
   for (const entry of log.slice(-12)) {
     const item = el('li', undefined, 'log-'+entry.event);

@@ -136,7 +136,7 @@ export function timeline(points,{bars=false,gapMs,onExplain,coverage}) {
   };
   chart.onpointermove=e=>{if(e.pointerType==='mouse' || e.buttons) inspect(e);};
   if(onExplain){
-    const button=make('button','Ask Vision about this point');
+    const button=make('button','Ask SnarkBytes about this point');
     button.onclick=()=>onExplain(points[index],points[0]);box.append(button);
   }
   if(coverage){

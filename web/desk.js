@@ -89,7 +89,7 @@ async function ask(raw) {
   const question=raw.trim();
   if (!question || sending) return;
   sending=true;byId('send').disabled=true;byId('question').value='';
-  message('You',question);const reply=message('Vision','Checking CoinGecko…');
+  message('You',question);const reply=message('SnarkBytes','Checking CoinGecko…');
   thread.scrollIntoView({block:'nearest'});
   try {
     const params=new URLSearchParams({q:question});
@@ -394,7 +394,7 @@ function showQuotes(data){
   const group=el('div');group.className='ticker-group';
   for(const row of data.rows.filter(r=>Number.isFinite(r.price)).slice(0,6)){
     const button=action('', 'Price of '+row.id);
-    button.setAttribute('aria-label','Ask Vision for the price of '+row.name);
+    button.setAttribute('aria-label','Ask SnarkBytes for the price of '+row.name);
     button.append(el('small',row.symbol),el('b',money(row.price)));
     group.append(button);
   }

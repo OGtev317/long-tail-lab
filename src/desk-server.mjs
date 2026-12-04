@@ -115,7 +115,7 @@ createServer(async (req,res) => {
     send(502,'application/json',JSON.stringify({error:detail}));
   }
 }).listen(port,'127.0.0.1',()=>{
-  console.log('Pool Brief is available at '+origin);
+  console.log('SnarkBytes · Solana Market Desk is available at '+origin);
   tick();setInterval(tick,60_000).unref();
   setInterval(()=>newsWire.check(),5000).unref();
 });

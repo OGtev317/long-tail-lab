@@ -26,7 +26,7 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   status.textContent = complete?'Reproducible from CoinGecko data':'Volume comparison unavailable';
   let finding;
   if (result.status === 'pending') finding = next===null ? 'This follow-up closed without a completed check.' :
-    'The after-publication window closes at '+utc(window.afterEnd*1000)+'. Vision checks automatically while the follow-up is active.';
+    'The after-publication window closes at '+utc(window.afterEnd*1000)+'. SnarkBytes checks automatically while the follow-up is active.';
   else if (!complete) finding = 'Insufficient coverage. Both selected pools need all six hourly observations.';
   const brief=complete ? marketBrief({...result,market}) : null;
   report.append(node('h2',brief?.movement ?? finding ?? 'Volume comparison unavailable.'),
@@ -104,8 +104,8 @@ function show({inputs,result,edition,latest,retrying,next,correction,methodUpdat
   for(const link of archived.querySelectorAll('.inspect-trades'))link.remove();
   body.append(archived);copy.append(head,body);
   const links = document.createElement('p');
-  links.append(download('vision-claim.html','text/html;charset=utf-8','<!doctype html>'+copy.outerHTML),' · ',
-    download('vision-evidence.json','application/json',JSON.stringify(record,null,2)));
+  links.append(download('snarkbytes-claim.html','text/html;charset=utf-8','<!doctype html>'+copy.outerHTML),' · ',
+    download('snarkbytes-evidence.json','application/json',JSON.stringify(record,null,2)));
   report.append(node('h3','Save this snapshot'),links);
   const history=document.createElement('nav');
   history.setAttribute('aria-label','Saved editions');

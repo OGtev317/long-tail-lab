@@ -50,7 +50,7 @@ function show(r){
   if(r.complete){
     const download=node('a','Download trade evidence (JSON)');
     download.href=URL.createObjectURL(new Blob([JSON.stringify(r)],{type:'application/json'}));
-    download.download='vision-trades-'+r.pool+'-'+r.hour+'.json';host.append(download);
+    download.download='snarkbytes-trades-'+r.pool+'-'+r.hour+'.json';host.append(download);
   }
   if(!r.count)return;
   const list=node('ol',''),pager=node('div',''),prev=node('button','Previous'),next=node('button','Next'),count=node('span','');

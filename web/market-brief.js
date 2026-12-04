@@ -34,7 +34,7 @@ export function citation(finding) {
   if (!brief) return '';
   const {story,window,version} = finding;
   return [
-    'Vision · Solana market brief, edition '+version,
+    'SnarkBytes · Solana market brief, edition '+version,
     story.title+' · '+story.publisher,
     brief.movement,...brief.notes,
     'Before: '+windowLabel(window.beforeStart,window.beforeEnd),
