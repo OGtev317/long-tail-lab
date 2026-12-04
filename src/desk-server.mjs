@@ -9,7 +9,7 @@ import {createNewsWire} from './news-wire.mjs';
 import {isCoinId,marketNews,solanaAsset} from './coverage.mjs';
 import {answer,scopeMessage} from './desk.mjs';
 import {priceHistory} from './price-history.mjs';
-import {marketView} from './markets-feed.mjs';
+import {listedAssets,marketView} from './markets-feed.mjs';
 
 const port = Number(process.env.PORT || 4367);
 const origin = 'http://127.0.0.1:'+port;
@@ -30,13 +30,11 @@ function today(view) {
   return entry.promise;
 }
 
-async function loadAssets(){
-  try{return (await today('coins')).assets;}catch{return [];}
-}
+const loadAssets=()=>listedAssets(today);
 async function assetFor(coin){
   if(!isCoinId(coin))return null;
   if(coin===solanaAsset.id)return solanaAsset;
-  return (await loadAssets()).find(asset=>asset.id===coin) ?? null;
+  return (await loadAssets())?.find(asset=>asset.id===coin) ?? null;
 }
 const newsWire=createNewsWire({read,loadAssets});
 

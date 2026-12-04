@@ -49,3 +49,19 @@ test('comparison windows identify both UTC dates across midnight',()=>{
   const t=Date.UTC(2026,11,2,23)/1000;
   assert.match(windowLabel(t,t+10800),/2 Dec 2026.*23:00.*3 Dec 2026.*02:00 UTC/);
 });
+
+test('an unavailable asset list keeps earlier ecosystem headlines, checks only SOL and reports a delay',async()=>{
+  let now=Date.UTC(2026,11,2,12),listed=true,state;
+  const jup={id:'jupiter-exchange-solana',name:'Jupiter',symbol:'JUP'},paths=[];
+  const wire=createNewsWire({loadAssets:async()=>listed?[jup]:null,now:()=>now,read:async path=>{
+    const id=new URL(path,'https://example.org').searchParams.get('coin_id');paths.push(id);
+    return id===jup.id?[{type:'news',title:'JUP volume rises',source_name:'Outlet',url:'https://example.org/jup',posted_at:new Date(now).toISOString(),related_coin_ids:[jup.id]}]:[];
+  }});
+  const stop=wire.subscribe(snapshot=>{state=snapshot;});
+  await wire.check();
+  listed=false;now+=60000;await wire.check();
+  assert.deepEqual(paths,['solana','jupiter-exchange-solana','solana']);
+  assert.deepEqual(state.stories.map(s=>s.title),['JUP volume rises']);
+  assert.equal(state.stale,true);
+  stop();
+});

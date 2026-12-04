@@ -6,6 +6,12 @@ const groups = new Map([
   ['movers', ['Biggest ecosystem moves', 'solana-ecosystem']]
 ]);
 
+// The assets that scope every coin request, or null when CoinGecko cannot supply the list. An
+// empty list would mean that every saved asset left the category, so a failure must not look like one.
+export async function listedAssets(view) {
+  try { return (await view('coins')).assets; } catch { return null; }
+}
+
 export async function marketView(view, read) {
   if (view === 'pools') return pulse(read);
   if (!groups.has(view)) throw RangeError('Unknown market view.');

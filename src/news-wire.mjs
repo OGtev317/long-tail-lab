@@ -9,11 +9,13 @@ export function createNewsWire({read,loadAssets,now=Date.now}){
     lastAttempt=now();
     running=(async()=>{
       try{
-        const ecosystem=(await loadAssets()).filter(asset=>asset.id!==solanaAsset.id);
+        // Without CoinGecko's list (null), earlier headlines stay, only SOL is checked and the feed reports a delay.
+        const catalog=await loadAssets();
+        const ecosystem=(catalog ?? []).filter(asset=>asset.id!==solanaAsset.id);
         const allowed=new Set([solanaAsset.id,...ecosystem.map(asset=>asset.id)]);
         const time=now(),records=new Map();
         for(const story of state.stories){
-          const tags=story.tags.filter(id=>allowed.has(id));
+          const tags=catalog ? story.tags.filter(id=>allowed.has(id)) : story.tags;
           if(tags.length && time-story.time<=7*86400000)records.set(story.url,{...story,tags});
         }
         const checks=await Promise.allSettled([solanaAsset,...ecosystem.slice(0,3)].map(asset=>marketNews(asset,read,time)));
@@ -27,7 +29,7 @@ export function createNewsWire({read,loadAssets,now=Date.now}){
           }
         }
         state={checked:checks.some(r=>r.status==='fulfilled')?now():state.checked,
-          stale:checks.some(r=>r.status==='rejected'),
+          stale:!catalog || checks.some(r=>r.status==='rejected'),
           stories:[...records.values()].sort((a,b)=>b.time-a.time || a.url.localeCompare(b.url)).slice(0,80)};
       }catch{state={...state,stale:true};}
       for(const notify of listeners)notify(state);

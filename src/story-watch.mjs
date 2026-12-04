@@ -48,11 +48,14 @@ export function createWatcher({feed,read,loadAssets,save=async()=>{},now=Date.no
   async function cycle(){
     const stamp=now(),discover=!state.discovered || stamp-state.discovered>=300000;
     const next={...state,cards:structuredClone(state.cards)};
-    const allowed=new Map((await loadAssets()).map(asset=>[asset.id,asset]));
+    // Without CoinGecko's list (null) nothing shows that a saved story left the scope, so it stays,
+    // unrefreshed: this cycle reads only SOL.
+    const catalog=await loadAssets();
+    const allowed=new Map((catalog ?? []).map(asset=>[asset.id,asset]));
     allowed.set(solanaAsset.id,solanaAsset);
     for(const key of Object.keys(next.cards)){
       if(!views.includes(key)){delete next.cards[key];continue;}
-      next.cards[key].stories=next.cards[key].stories.filter(story=>{
+      if(catalog)next.cards[key].stories=next.cards[key].stories.filter(story=>{
         const asset=allowed.get(story.coin);
         return asset && story.direct && namesAsset(story.title,asset);
       });
@@ -65,7 +68,7 @@ export function createWatcher({feed,read,loadAssets,save=async()=>{},now=Date.no
       };
       await Promise.all(views.map(async view=>{
         const old=next.cards[view]?.stories||[];
-        let partial=false,candidates=[];
+        let partial=!catalog && view!=='pools',candidates=[];
         try{
           const assets=view==='pools'?[solanaAsset]:(await feed(view)).rows.map(row=>allowed.get(row.id)).filter(Boolean);
           for(let offset=0;offset<assets.length;offset+=3){
@@ -80,7 +83,7 @@ export function createWatcher({feed,read,loadAssets,save=async()=>{},now=Date.no
       }));
       const history=new Map();
       await Promise.all(Object.values(next.cards).flatMap(card=>card.stories).map(async story=>{
-        if(story.anchor || !['peg','price'].includes(story.metric))return;
+        if(story.anchor || !allowed.has(story.coin) || !['peg','price'].includes(story.metric))return;
         const days=stamp-story.time<23*3600000?'1':'7';
         const key=story.coin+'|'+days;
         if(!history.has(key))history.set(key,priceHistory(story.coin,days,read,stamp));
@@ -95,7 +98,7 @@ export function createWatcher({feed,read,loadAssets,save=async()=>{},now=Date.no
       next.discovered=stamp;
     }
     const stories=Object.values(next.cards).flatMap(card=>card.stories);
-    const ids=[...new Set(stories.map(s=>s.coin))].sort();
+    const ids=[...new Set(stories.map(s=>s.coin).filter(id=>allowed.has(id)))].sort();
     const path='/simple/price?ids='+ids.join(',')+'&vs_currencies=usd&include_market_cap=true&include_24hr_vol=true&include_last_updated_at=true';
     let quotes={};
     if(ids.length){

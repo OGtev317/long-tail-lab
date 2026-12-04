@@ -77,3 +77,22 @@ test('restoring the watch file cannot reauthorize quote reads for assets outside
   assert.equal(requests.length,1);
   assert.match(requests[0],/^\/simple\/price\?ids=usd-coin&/);
 });
+
+test('an unavailable asset list keeps saved stories and their first observation, and reads only SOL',async()=>{
+  let clock=start,listed=true;
+  const requests=[];
+  const watcher=createWatcher({now:()=>clock,feed:async()=>({rows:[asset]}),loadAssets:async()=>listed?[asset]:null,read:async path=>{
+    requests.push(path);
+    if(path.startsWith('/news?'))return [{...article('one','USDC price recovers'),type:'news',source_name:'Example',related_coin_ids:['usd-coin'],posted_at:new Date(start-300000).toISOString()}];
+    if(path.includes('/market_chart?'))return {prices:[]};
+    return {'usd-coin':{usd:1,last_updated_at:clock/1000}};
+  }});
+  const first=(await watcher.tick()).cards.coins.stories[0].first;
+  listed=false;clock+=300000;requests.length=0;
+  const during=await watcher.tick();
+  assert.deepEqual(during.cards.coins.stories.map(s=>[s.url,s.available]),[['https://example.org/one',false]]);
+  assert.equal(during.cards.coins.partial,true);
+  assert.ok(requests.length && requests.every(path=>!path.includes('usd-coin')),requests.join(' '));
+  listed=true;clock+=60000;
+  assert.deepEqual((await watcher.tick()).cards.coins.stories[0].first,first);
+});

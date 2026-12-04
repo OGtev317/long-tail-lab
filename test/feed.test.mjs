@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {marketView} from '../src/markets-feed.mjs';
+import {listedAssets,marketView} from '../src/markets-feed.mjs';
 
 test('movers compare magnitude in the top 100 and keep signed values and missing observations distinct',async()=>{
   const data=await marketView('movers',async path=>{
@@ -16,4 +16,9 @@ test('ecosystem views use the Solana category and reject unknown views',async()=
     assert.deepEqual(report.rows,[]);
   }
   await assert.rejects(marketView('everything',()=>assert.fail()),RangeError);
+});
+test('a failed ecosystem list is unavailable (null), never an empty list',async()=>{
+  const asset={id:'solana',name:'Solana',symbol:'SOL'};
+  assert.deepEqual(await listedAssets(async view=>{assert.equal(view,'coins');return {assets:[asset]};}),[asset]);
+  assert.equal(await listedAssets(async()=>{throw Error('CoinGecko returned HTTP 429.');}),null);
 });
