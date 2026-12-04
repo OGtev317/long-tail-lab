@@ -1,9 +1,8 @@
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {isAddress,isBase58Bytes} from './market.mjs';
+import {orcaEvidence,providerUnits,sol,usdc} from './orca-evidence.mjs';
 
-const sol='So11111111111111111111111111111111111111112';
-const usdc='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const decimal=/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
 
 function normalize(row,hour){
@@ -16,7 +15,9 @@ function normalize(row,hour){
      ![sol,usdc].includes(a.from_token_address) || ![sol,usdc].includes(a.to_token_address) ||
      a.from_token_address===a.to_token_address || (typeof usd!=='string' && typeof usd!=='number') ||
      !decimal.test(String(usd)) || !Number.isFinite(Number(usd))) return null;
-  return {id:row.id,signature:a.tx_hash,slot:a.block_number,time,usd:String(usd),from:a.from_token_address,to:a.to_token_address};
+  return {id:row.id,signature:a.tx_hash,slot:a.block_number,time,usd:String(usd),from:a.from_token_address,to:a.to_token_address,
+    fromUnits:providerUnits(a.from_token_amount,a.from_token_address),
+    toUnits:providerUnits(a.to_token_amount,a.to_token_address)};
 }
 
 export async function collectTrades({pool,hour,candle,read,clock=Date.now}){
@@ -89,15 +90,21 @@ export function createTradeDesk({directory,claims,read}){
     },
     async transaction(params){
       const t=target(params),record=await saved(t.file);
-      const trade=record?.trades.find(row=>row.signature===params.get('signature'));
-      if(!trade)throw RangeError('Choose a transaction from a complete inspection.');
-      return {trade,pool:t.pool,hour:t.hour};
+      const rowId=params.get('row'),signature=params.get('signature');
+      const rows=record?.complete?record.trades:[];
+      const matching=rows.filter(row=>rowId===null?row.signature===signature:row.id===rowId);
+      if(matching.length!==1)throw RangeError('Choose one trade row from a complete inspection.');
+      const [trade]=matching;
+      const duplicateAmounts=Boolean(trade.fromUnits && trade.toUnits && rows.some(row=>
+        row.id!==trade.id && row.signature===trade.signature && row.from===trade.from && row.to===trade.to &&
+        row.fromUnits===trade.fromUnits && row.toUnits===trade.toUnits));
+      return {trade,pool:t.pool,hour:t.hour,duplicateAmounts};
     }
   };
 }
 
 // Finality is requested explicitly. Account references and balance metadata do not establish trader intent.
-export async function finalizedTransaction({trade,pool,hour},fetcher=fetch){
+export async function finalizedTransaction({trade,pool,hour,duplicateAmounts=false},fetcher=fetch){
   const request={jsonrpc:'2.0',id:1,method:'getTransaction',params:[trade.signature,
     {commitment:'finalized',encoding:'jsonParsed',maxSupportedTransactionVersion:1}]};
   const response=await fetcher('https://api.mainnet.solana.com',{method:'POST',redirect:'error',
@@ -114,8 +121,9 @@ export async function finalizedTransaction({trade,pool,hour},fetcher=fetch){
   const instructions=[...(message?.instructions??[]),...(tx.meta.innerInstructions??[]).flatMap(g=>g.instructions??[])];
   const blockTime=Number.isSafeInteger(tx.blockTime) && Math.abs(tx.blockTime)<=8.64e12 ? tx.blockTime : null;
   const hourStatus=blockTime===null?'unavailable':blockTime>=hour && blockTime<hour+3600?'inside':'outside';
-  return {status:tx.meta.err===null?'finalized-success':'finalized-failure',slot:tx.slot,blockTime,hourStatus,
-    slotMatches:trade.slot===tx.slot,
+  const slotMatches=trade.slot===tx.slot,success=tx.meta.err===null;
+  const orca=success?orcaEvidence(tx,pool,trade,slotMatches && hourStatus==='inside',duplicateAmounts):null;
+  return {status:success?'finalized-success':'finalized-failure',slot:tx.slot,blockTime,hourStatus,slotMatches,orca,
     poolInInstructions:instructions.some(i=>i.accounts?.includes(pool)),
     bothMints:balances.some(b=>b.mint===sol)&&balances.some(b=>b.mint===usdc)};
 }
