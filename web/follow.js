@@ -225,7 +225,7 @@ export function logSection(log) {
     else {
       const late = entry.ran-entry.due > LATE;
       item.append(el('b', late ? 'Ran late' : 'Ran on time'), el('span', 'due '+seconds(entry.due)+' · ran '+seconds(entry.ran)),
-        el('small', (entry.failed ? 'data request failed · ' : '')+({rose:'volume rose',fell:'volume fell',flat:'volume unchanged',insufficient:'coverage incomplete',pending:'window still open'}[entry.status] ?? entry.status)+
+        el('small', (entry.failed ? 'data request failed · ' : '')+({rose:'volume rose',fell:'volume fell',flat:'volume unchanged',insufficient:'coverage incomplete',pending:'window still open',error:'could not run'}[entry.status] ?? entry.status)+
           ' · edition '+entry.edition));
       if (late) item.classList.add('late');
     }

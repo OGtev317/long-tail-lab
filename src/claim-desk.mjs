@@ -74,7 +74,17 @@ export async function createClaimDesk({directory,read,clock=Date.now}) {
       }
       const prior=entry.versions.at(-1);
       const lock=entry.versions.find(v=>v.result.pools.length===2)?.inputs.discovery;
-      const record=await checkClaim(entry.story,read,clock,lock,entry.plan);
+      let record;
+      try {
+        record=await checkClaim(entry.story,read,clock,lock,entry.plan);
+      } catch {
+        // A story that cannot be checked, such as one whose saved plan names a formula this
+        // version does not run, is logged and tried again later. It never holds up the other
+        // stories: the cycle stops at an error, and this story would stay first in line.
+        const item={event:'checked',due:entry.next,ran,status:'error',failed:false,edition:entry.versions.length};
+        await store(id,{...entry,next:clock()+15*minute,retrying:true,log:logged(entry,item)});
+        continue;
+      }
       const failed=Boolean(record.inputs.discovery?.error || record.inputs.charts.some(c=>c.error));
       const versions=[...entry.versions];
       // A temporary upstream failure cannot retract an already published observation.
